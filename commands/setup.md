@@ -551,16 +551,15 @@ statusLine.command = ...claude-hud/context-window-wrapper.mjs
 
 默认情况下，statusLine 命令会在每次运行时动态探测终端宽度，并通过 `CLAUDE_HUD_TERMINAL_WIDTH` 传给 HUD，用户不需要手动设置。
 
-如果确实需要兜底或强制宽度，请在 HUD 配置文件中设置：
+如果确实需要固定宽度，请在 HUD 配置文件中设置：
 
 ```json
 {
-  "maxWidth": 140,
-  "forceMaxWidth": false
+  "maxWidth": 140
 }
 ```
 
-其中 `maxWidth` 只在终端宽度探测失败时作为兜底；如果要强制使用固定宽度，再设置 `forceMaxWidth: true`。
+其中 `maxWidth` 为正数时按该列宽渲染；不设置、设置为 `null`、`0` 或无效值时自动使用实际终端宽度。
 
 ### 路由模型没有显示真实模型
 

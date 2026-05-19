@@ -539,23 +539,27 @@ function renderLegacyLines(ctx: RenderContext, terminalWidth: number | null): st
   return lines;
 }
 
-export function render(ctx: RenderContext): void {
-  const detectedWidth = getTerminalWidth({ preferEnv: true, fallback: UNKNOWN_TERMINAL_WIDTH });
-  const configuredMaxWidth = ctx.config?.maxWidth ?? UNKNOWN_TERMINAL_WIDTH;
-  const terminalWidth = ctx.config?.forceMaxWidth && configuredMaxWidth !== UNKNOWN_TERMINAL_WIDTH
+export function renderToLines(ctx: RenderContext, options?: { width?: number | null }): string[] {
+  const detectedWidth = options && 'width' in options
+    ? options.width
+    : getTerminalWidth({ preferEnv: true, fallback: UNKNOWN_TERMINAL_WIDTH });
+  const configuredMaxWidth = ctx.config?.maxWidth;
+  const terminalWidth = typeof configuredMaxWidth === 'number' && configuredMaxWidth > 0
     ? configuredMaxWidth
-    : (detectedWidth ?? configuredMaxWidth ?? UNKNOWN_TERMINAL_WIDTH);
+    : (detectedWidth ?? UNKNOWN_TERMINAL_WIDTH);
 
   const hasRows = Array.isArray((ctx.config as unknown as { rows?: unknown }).rows);
   const lines = hasRows ? renderRows(ctx, terminalWidth) : renderLegacyLines(ctx, terminalWidth);
   const physicalLines = lines.flatMap(line => line.split('\n'));
   const wrapWidth = terminalWidth !== UNKNOWN_TERMINAL_WIDTH ? (terminalWidth ?? 0) : 0;
   const rowOverflow = ctx.config.rowOverflow ?? 'wrap';
-  const visibleLines = rowOverflow === 'truncate'
+  return rowOverflow === 'truncate'
     ? physicalLines.map(line => wrapWidth > 0 ? truncateToWidth(line, wrapWidth) : line)
     : physicalLines.flatMap(line => wrapLineToWidth(line, wrapWidth));
+}
 
-  for (const line of visibleLines) {
+export function render(ctx: RenderContext): void {
+  for (const line of renderToLines(ctx)) {
     const outputLine = `${RESET}${line}`;
     console.log(outputLine);
   }

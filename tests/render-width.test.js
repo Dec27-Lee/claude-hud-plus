@@ -239,7 +239,7 @@ test('render falls back to stderr.columns when stdout.columns and COLUMNS are un
   assert.ok(lines.some(line => displayWidth(line) > 10), 'stderr width should be used when no env override exists');
 });
 
-test('render does not use maxWidth over a detected 80-column width unless forceMaxWidth is enabled', () => {
+test('render uses maxWidth over a detected terminal width when configured', () => {
   const ctx = baseContext();
   ctx.stdin.cwd = '/tmp/project';
   ctx.config.maxWidth = 300;
@@ -250,13 +250,14 @@ test('render does not use maxWidth over a detected 80-column width unless forceM
     lines = captureRender(ctx);
   });
 
-  assert.ok(lines.length > 1, 'should still wrap when only detected width is 80 and forceMaxWidth is disabled');
+  assert.equal(lines.length, 1, 'should keep the line intact when maxWidth is configured');
+  assert.ok(lines[0].includes('x'.repeat(120)), 'should not truncate the long label when maxWidth is wide enough');
+  assert.ok(!lines[0].includes('...'), 'should avoid ellipsis truncation');
 });
 
-test('render ignores forceMaxWidth when maxWidth is null', () => {
+test('render uses detected width when maxWidth is null', () => {
   const ctx = baseContext();
   ctx.stdin.cwd = '/tmp/project';
-  ctx.config.forceMaxWidth = true;
   ctx.extraLabel = 'x'.repeat(120);
 
   let lines = [];
@@ -264,15 +265,15 @@ test('render ignores forceMaxWidth when maxWidth is null', () => {
     lines = captureRender(ctx);
   });
 
-  assert.ok(lines.length > 1, 'should keep using detected width when forceMaxWidth is enabled without maxWidth');
+  assert.ok(lines.length > 1, 'should keep using detected width when maxWidth is unset');
 });
 
-test('render ignores forceMaxWidth when maxWidth is invalid in user config', () => {
+test('render uses detected width when maxWidth is invalid in user config', () => {
   const ctx = baseContext();
   ctx.stdin.cwd = '/tmp/project';
   ctx.config = {
     ...ctx.config,
-    ...mergeConfig({ maxWidth: 'wide', forceMaxWidth: true }),
+    ...mergeConfig({ maxWidth: 'wide' }),
     display: ctx.config.display,
     gitStatus: ctx.config.gitStatus,
   };
@@ -284,23 +285,6 @@ test('render ignores forceMaxWidth when maxWidth is invalid in user config', () 
   });
 
   assert.ok(lines.length > 1, 'should keep using detected width when invalid maxWidth is normalized away');
-});
-
-test('render uses maxWidth over a detected 80-column width when forceMaxWidth is enabled', () => {
-  const ctx = baseContext();
-  ctx.stdin.cwd = '/tmp/project';
-  ctx.config.maxWidth = 300;
-  ctx.config.forceMaxWidth = true;
-  ctx.extraLabel = 'x'.repeat(120);
-
-  let lines = [];
-  withTerminal(80, () => {
-    lines = captureRender(ctx);
-  });
-
-  assert.equal(lines.length, 1, 'should keep the line intact when forceMaxWidth overrides a detected 80-column width');
-  assert.ok(lines[0].includes('x'.repeat(120)), 'should not truncate the long label when forceMaxWidth is enabled');
-  assert.ok(!lines[0].includes('...'), 'should avoid ellipsis truncation');
 });
 
 test('render rows layout uses detected terminal width for truncation', () => {
@@ -322,15 +306,14 @@ test('render rows layout uses detected terminal width for truncation', () => {
   assert.ok(lines[0].includes('...'), `expected truncated row, got: ${lines[0]}`);
 });
 
-test('render rows layout uses forced maxWidth over detected width', () => {
+test('render rows layout uses configured maxWidth over detected width', () => {
   const ctx = baseContext();
   ctx.config = mergeConfig({
     rows: [['project', 'git']],
     rowOverflow: 'truncate',
     maxWidth: 20,
-    forceMaxWidth: true,
   });
-  ctx.stdin.cwd = '/tmp/very-long-project-name-for-forced-custom-rows-width';
+  ctx.stdin.cwd = '/tmp/very-long-project-name-for-configured-custom-rows-width';
   ctx.gitStatus = { branch: 'feature/very-long-branch-name', isDirty: true, ahead: 0, behind: 0 };
 
   let lines = [];
@@ -339,7 +322,7 @@ test('render rows layout uses forced maxWidth over detected width', () => {
   });
 
   assert.equal(lines.length, 1);
-  assert.ok(lines.every(line => displayWidth(line) <= 20), 'rows layout should fit forced maxWidth');
+  assert.ok(lines.every(line => displayWidth(line) <= 20), 'rows layout should fit configured maxWidth');
   assert.ok(lines[0].includes('...'), `expected truncated row, got: ${lines[0]}`);
 });
 
@@ -431,7 +414,7 @@ test('render does not wrap when no real terminal width is available', () => {
   assert.ok(lines.length >= 1, 'should still produce output');
 });
 
-test('render uses config.maxWidth as fallback when terminal width is unavailable', () => {
+test('render uses config.maxWidth when terminal width is unavailable', () => {
   const ctx = baseContext();
   ctx.stdin.model = { display_name: 'Sonnet 4.6' };
   ctx.stdin.cwd = '/tmp/very-long-project-name-for-maxwidth-fallback';
@@ -443,7 +426,7 @@ test('render uses config.maxWidth as fallback when terminal width is unavailable
     sevenDayResetAt: null,
   };
 
-  // When no terminal size is available, maxWidth should be used as fallback
+  // When maxWidth is configured, it controls rendering width.
   const originalEnvColumns = process.env.COLUMNS;
   let lines = [];
   withColumns(process.stdout, undefined, () => {
@@ -465,24 +448,19 @@ test('render uses config.maxWidth as fallback when terminal width is unavailable
   assert.ok(lines.every(line => displayWidth(line) <= 30), 'all lines should fit within maxWidth');
 });
 
-test('render ignores config.maxWidth when terminal width is detected', () => {
+test('render uses config.maxWidth when terminal width is detected', () => {
   const ctx = baseContext();
   ctx.stdin.model = { display_name: 'Sonnet 4.6' };
   ctx.stdin.cwd = '/tmp/project';
   ctx.config.maxWidth = 30;
 
-  // When terminal reports a real width, maxWidth should NOT cap it
   let lines = [];
   withTerminal(120, () => {
     lines = captureRender(ctx);
   });
 
-  // Lines should use the detected 120 columns, not the 30 maxWidth
   assert.ok(lines.length > 0, 'should produce output');
-  assert.ok(lines.every(line => displayWidth(line) <= 120), 'lines should fit detected width');
-  // Compact session line is typically wider than 30 when model+context are shown
-  const widest = Math.max(...lines.map(displayWidth));
-  assert.ok(widest > 30, 'should use detected terminal width, not maxWidth');
+  assert.ok(lines.every(line => displayWidth(line) <= 30), 'lines should fit configured maxWidth');
 });
 
 test('render treats an actual 40-column terminal as a real width', () => {
@@ -499,7 +477,7 @@ test('render treats an actual 40-column terminal as a real width', () => {
   assert.ok(lines.every(line => displayWidth(line) <= 40), 'all lines should respect the real 40-column width');
 });
 
-test('render does not treat a real 40-column terminal as unknown maxWidth fallback', () => {
+test('render treats configured maxWidth as the render width even when terminal width is real', () => {
   const ctx = baseContext();
   ctx.config.maxWidth = 30;
   ctx.config.display.showModel = false;
@@ -514,9 +492,7 @@ test('render does not treat a real 40-column terminal as unknown maxWidth fallba
     lines = captureRender(ctx);
   });
 
-  assert.equal(lines.length, 1, 'real 40-column terminals should not fall back to maxWidth wrapping');
-  assert.ok(lines[0].includes('12345678901234567890123456789012345'), 'full extra label should remain visible at the real terminal width');
-  assert.ok(lines.every(line => displayWidth(line) <= 40), 'lines should still fit the real terminal width');
+  assert.ok(lines.every(line => displayWidth(line) <= 30), 'lines should fit configured maxWidth');
 });
 
 test('render does not strand a bare 5h continuation line in compact mode', () => {

@@ -33,6 +33,7 @@ echo '{"model":{"display_name":"Opus"},"context_window":{"current_usage":{"input
 ```text
 src/                 TypeScript 源码
 src/plus/            Plus 专属增强能力
+src/ui/              本地配置控制台服务端、schema 和前端源码
 dist/                构建产物
 commands/            Claude Code slash command 提示词
 tests/               正式自动化测试
@@ -53,8 +54,32 @@ research/            本地调研资料、历史验证脚本和对话材料
 
 - `/claude-hud-plus:setup`：配置 statusLine。
 - `/claude-hud-plus:configure`：配置 HUD 显示选项。
+- `/claude-hud-plus:ui`：启动本地配置控制台。
 
 配置文件路径：`~/.claude/plugins/claude-hud-plus/config.json`。
+
+## 配置 UI 维护规则
+
+- 新增或修改 `HudRowItem` 时，必须同步更新 UI row item registry、配置页面、预览测试、configure command 文案和 README 示例。
+- 新增或修改 `display.*`、`activityLine.*`、`gitStatus.*`、`colors.*` 时，必须同步更新 UI schema、表单分组、原始 JSON 校验和相关测试。
+- 不允许在 UI 页面组件里散落硬编码配置字段；配置字段必须来自 `src/ui/schema` 或 registry。
+- UI 保存配置必须保留未知字段，必须先生成备份和 diff。
+- 修改 `commands/setup.md`、`commands/configure.md` 或 `commands/ui.md` 时，要确认指令中心的 registry 和默认恢复逻辑仍然正确。
+- UI server 只能默认监听 `127.0.0.1`，不得默认开放局域网访问。
+- 涉及 `settings.json`、CCR patch、commands 覆写的操作必须在 UI 中二次确认。
+
+新增组件 checklist：
+
+```text
+1. 更新 config 类型和默认值。
+2. 更新渲染器。
+3. 更新 UI registry/schema。
+4. 更新配置页面表单。
+5. 更新 HUD 预览样例。
+6. 更新 configure/setup/ui command 文案。
+7. 更新 README 或 research 示例。
+8. 增加测试。
+```
 
 ## 上游同步
 

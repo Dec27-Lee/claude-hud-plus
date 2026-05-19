@@ -65,7 +65,6 @@ export interface HudConfig {
     showSeparators: boolean;
     pathLevels: 1 | 2 | 3;
     maxWidth: number | null;
-    forceMaxWidth: boolean;
     elementOrder: HudElement[];
     gitStatus: {
         enabled: boolean;

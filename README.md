@@ -15,7 +15,7 @@ Claude HUD Plus 保持上游 Claude HUD 代码作为基线，并增加面向路�
 
 - **真实路由模型显示**：当 Claude Code 的 `ANTHROPIC_BASE_URL` / `ANTHROPIC_API_BASE_URL` 与 CCR 配置的 `HOST` / `PORT` 匹配时，读取当前会话目录的 `ccr-model.json`。
 - **上下文窗口（context window）覆盖**：设置 `CLAUDE_HUD_CONTEXT_WINDOW_SIZE=270000` 可覆盖展示用上下文窗口，并重算使用百分比。
-- **终端宽度稳定性**：默认动态探测终端宽度；只有需要兜底或强制宽度时，才在 HUD 配置中设置 `maxWidth` / `forceMaxWidth`。
+- **终端宽度稳定性**：默认动态探测终端宽度；设置 `maxWidth` 为正数后按该固定宽度渲染。
 
 路由模型显示不需要额外配置开关。HUD 会自动对比 Claude Code 当前请求地址和 `~/.claude-code-router/config.json` 中的 CCR 监听地址；只有确认当前会话正在走 CCR 时，才读取当前会话级模型状态文件。新会话尚未发起首次路由请求时，模型组件会显示 `Routing...`；已有 Token 活动后如果仍缺少会话状态文件，才显示 `CCR真实模型未启用：运行 /claude-hud-plus:setup`，避免把 Claude Code 原始请求模型误显示为真实路由模型。
 
@@ -142,7 +142,15 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 /claude-hud-plus:configure
 ```
 
-引导式配置涵盖行布局、语言和常用显示开关。高级选项如自定义颜色和阈值仍然保留，但你需要直接编辑配置文件来设置它们：
+如果希望通过本地页面管理配置、预览 HUD、查看诊断和备份，可以启动配置控制台：
+
+```
+/claude-hud-plus:ui
+```
+
+该页面只监听 `127.0.0.1`，通过一次性 token 访问；保存配置前会展示 diff 并自动备份。
+
+引导式配置涵盖行布局、语言和常用显示开关。高级选项如自定义颜色和阈值也可以在本地配置控制台中编辑；直接编辑配置文件仍然受支持：
 
 - **首次设置**：选择预设（完整/核心/极简），选择标签语言，然后微调各个元素
 - **随时自定义**：开关各项、调整 Git 显示样式、调整 `rows` 行布局或更改标签语言
@@ -177,8 +185,7 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 | `activityLine.items.*` | boolean | 见默认配置 | 控制活动行内的 `todos`、`agents`、`tools`、`sessionTime` 是否启用 |
 | `activityLine.warnings.*` | boolean | 见默认配置 | 控制活动行内的 `usage`、`memory`、`environment`、`promptCache` 是否启用 |
 | `pathLevels` | 1-3 | 1 | 项目路径显示的目录层级数 |
-| `maxWidth` | number \| null | null | 终端宽度探测失败时的兜底宽度；默认不设置，优先动态读取实际终端宽度 |
-| `forceMaxWidth` | boolean | false | 是否强制使用 `maxWidth` 覆盖动态探测到的终端宽度 |
+| `maxWidth` | number \| null | null | 固定渲染宽度；正数表示按该列宽渲染，`null`、`0` 或无效值表示自动使用实际终端宽度 |
 | `elementOrder` | string[] | legacy | 旧展开布局的内部兼容字段；新配置请使用 `rows` |
 | `display.mergeGroups` | string[][] | legacy | 旧展开布局的内部兼容字段；新配置请使用 `rows` 控制行组合 |
 | `gitStatus.enabled` | boolean | true | 在 HUD 中显示 git 分支 |

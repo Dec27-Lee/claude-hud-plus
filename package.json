@@ -13,8 +13,11 @@
   ],
   "scripts": {
     "clean": "node scripts/clean-dist.mjs",
-    "build": "npm run clean && tsc",
+    "build": "npm run clean && tsc && npm run ui:build",
     "dev": "tsc --watch",
+    "ui:dev": "vite --config src/ui/web/vite.config.ts",
+    "ui:build": "vite build --config src/ui/web/vite.config.ts",
+    "ui:serve": "node dist/ui/server-entry.js",
     "test": "npm run build && node scripts/run-tests.mjs",
     "test:coverage": "npm run build && c8 --reporter=text --reporter=lcov node scripts/run-tests.mjs",
     "test:update-snapshots": "UPDATE_SNAPSHOTS=1 npm test",
@@ -31,8 +34,13 @@
     "node": ">=18.0.0"
   },
   "devDependencies": {
+    "@preact/preset-vite": "^2.10.5",
     "@types/node": "^25.6.2",
     "c8": "^11.0.0",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vite": "^8.0.13"
+  },
+  "dependencies": {
+    "preact": "^10.29.2"
   }
 }

@@ -8,7 +8,8 @@
   },
   "commands": [
     "./commands/setup.md",
-    "./commands/configure.md"
+    "./commands/configure.md",
+    "./commands/ui.md"
   ],
   "homepage": "https://github.com/Dec27-Lee/claude-hud-plus",
   "repository": "https://github.com/Dec27-Lee/claude-hud-plus",

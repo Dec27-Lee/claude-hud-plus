@@ -77,7 +77,6 @@ export const DEFAULT_CONFIG = {
     showSeparators: false,
     pathLevels: 1,
     maxWidth: null,
-    forceMaxWidth: false,
     elementOrder: [...DEFAULT_ELEMENT_ORDER],
     gitStatus: {
         enabled: true,
@@ -432,9 +431,6 @@ export function mergeConfig(userConfig) {
         ? Math.floor(rawMaxWidth)
         : null;
     const elementOrder = validateElementOrder(migrated.elementOrder);
-    const forceMaxWidth = typeof migrated.forceMaxWidth === 'boolean'
-        ? migrated.forceMaxWidth
-        : DEFAULT_CONFIG.forceMaxWidth;
     const gitStatus = {
         enabled: typeof migrated.gitStatus?.enabled === 'boolean'
             ? migrated.gitStatus.enabled
@@ -607,7 +603,7 @@ export function mergeConfig(userConfig) {
         contextBands: validateColorBands(migrated.colors?.contextBands),
         usageBands: validateColorBands(migrated.colors?.usageBands),
     };
-    return { language, rows, rowOverflow, activityLine, showSeparators, pathLevels, maxWidth, forceMaxWidth, elementOrder, gitStatus, display, colors };
+    return { language, rows, rowOverflow, activityLine, showSeparators, pathLevels, maxWidth, elementOrder, gitStatus, display, colors };
 }
 export async function loadConfig() {
     const configPath = getConfigPath();

@@ -15,7 +15,7 @@ Claude HUD Plus keeps the upstream Claude HUD codebase as its baseline, then add
 
 - **Routed model display**: when Claude Code's `ANTHROPIC_BASE_URL` / `ANTHROPIC_API_BASE_URL` matches the `HOST` / `PORT` in the CCR config, the HUD reads the actual model selected by the router from the current session's `ccr-model.json`.
 - **Context window override**: set `CLAUDE_HUD_CONTEXT_WINDOW_SIZE=270000` or another positive integer to override the displayed context window size and recompute usage percentage.
-- **Terminal width stability**: terminal width is detected dynamically by default; configure `maxWidth` / `forceMaxWidth` only when detection is unreliable or you want a fixed render width.
+- **Terminal width stability**: terminal width is detected dynamically by default; set `maxWidth` to a positive number to render at a fixed width.
 
 Routed model display does not require a manual enable/disable switch. The HUD compares Claude Code's current request URL with the CCR listener in `~/.claude-code-router/config.json`; it only reads the current session's router model state when the current session is confirmed to be using CCR. Before the first routed request in a fresh session, the model component shows `Routing...`; after token activity begins, a missing session state file shows `CCR model hook missing: run /claude-hud-plus:setup` instead of misleadingly showing Claude Code's requested model as the routed model.
 
@@ -143,8 +143,16 @@ Customize your HUD anytime:
 /claude-hud-plus:configure
 ```
 
+To manage configuration, preview the HUD, inspect diagnostics, and view backups from a local page, start the configuration console:
+
+```
+/claude-hud-plus:ui
+```
+
+The page listens only on `127.0.0.1` and uses a one-time token. Writes show a diff and create a backup before saving.
+
 The guided flow handles row layout, language, and common display toggles. Advanced overrides such as
-custom colors and thresholds are preserved there, but you set them by editing the config file directly:
+custom colors and thresholds can also be edited in the local configuration console; direct config-file edits remain supported:
 
 - **First time setup**: Choose a preset (Full/Essential/Minimal), pick a label language, then fine-tune individual elements
 - **Customize anytime**: Toggle items on/off, adjust git display style, update `rows`, or change label language
@@ -182,8 +190,7 @@ Chinese HUD labels are available as an explicit opt-in. English stays the defaul
 | `activityLine.items.*` | boolean | see defaults | Toggles activity-line items: `todos`, `agents`, `tools`, and `sessionTime`. |
 | `activityLine.warnings.*` | boolean | see defaults | Toggles activity-line warnings: `usage`, `memory`, `environment`, and `promptCache`. |
 | `pathLevels` | 1-3 | 1 | Directory levels to show in project path |
-| `maxWidth` | number \| `null` | `null` | Optional fallback width used only when terminal width detection fails completely |
-| `forceMaxWidth` | boolean | false | Always use `maxWidth` when it is set, even if terminal width detection returns a smaller value |
+| `maxWidth` | number \| `null` | `null` | Fixed render width; positive numbers render at that column width, while `null`, `0`, or invalid values use the actual terminal width automatically |
 | `elementOrder` | string[] | legacy | Internal compatibility field for the old expanded layout. New configs should use `rows`. |
 | `display.mergeGroups` | string[][] | legacy | Internal compatibility field for the old expanded layout. New configs should use `rows` to group components. |
 | `gitStatus.enabled` | boolean | true | Show git branch in HUD |
