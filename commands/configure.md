@@ -1,6 +1,6 @@
 ---
 description: 配置 HUD 显示选项（布局、语言、预设、显示元素），并保留高级手动配置
-allowed-tools: Read, Write, AskUserQuestion
+allowed-tools: Read, Write, AskUserQuestion, Bash
 ---
 
 # 配置 Claude HUD Plus
@@ -16,9 +16,9 @@ allowed-tools: Read, Write, AskUserQuestion
 
 ---
 
-## 固定显示项
+## 默认核心显示项
 
-这些能力属于核心 HUD，不在向导里关闭：
+这些能力属于核心 HUD，默认向导不提供关闭入口；高级用户仍可通过手写 `rows` 或 `display.showModel` / `display.showContextBar` 调整：
 
 - 模型名，例如 `[Opus]`
 - 上下文进度条，例如 `████░░░░░░ 45%`
@@ -42,7 +42,7 @@ allowed-tools: Read, Write, AskUserQuestion
 - question: `请选择 HUD 行布局：`
 - multiSelect: false
 - options:
-  - `四行默认（推荐）` — 模型+上下文、项目+Git、会话 Token、工具/Agent/待办四行显示
+  - `四行默认（推荐）` — 模型+上下文、项目+Git、会话 Token、活动组合行四行显示
   - `三行核心` — 只显示模型+上下文、项目+Git、会话 Token 三行
   - `单行核心` — 把模型、上下文、项目和 Git 放在一行
 
@@ -111,11 +111,11 @@ allowed-tools: Read, Write, AskUserQuestion
   - `核心` — 显示活动和 Git，减少干扰信息
   - `极简` — 只保留模型和上下文核心信息
 
-预设含义：
+预设保存规则：
 
-- 完整：开启工具活动、Agent 状态、待办进度、Git、使用率、会话时长、Token 细分等常用能力
-- 核心：保留活动、Git 和关键上下文信息
-- 极简：只保留核心模型与上下文显示
+- 完整：保留 Q1 选择的行布局；启用 Git；如果 `rows` 使用 `activity`，写入默认 `activityLine`（`todos` / `agents` / `tools` 开启，`sessionTime` 关闭；`usage` / `memory` / `environment` 开启，`promptCache` 关闭）；Token 细分使用默认开启值，新用户不要因此显式写入 `display.showTokenBreakdown`。
+- 核心：保留 Q1 选择的行布局；启用 Git；如果 `rows` 使用 `activity`，开启 `activityLine.items.todos` / `agents` / `tools` 和 `activityLine.warnings.usage`，关闭 `activityLine.items.sessionTime`、`activityLine.warnings.memory`、`environment`、`promptCache`。
+- 极简：覆盖为核心单行 `rows: [["model", "contextBar", "contextValue"]]`，`rowOverflow: "truncate"`；关闭 Git 和 activity 相关显示；不要写入普通 `display` 块，除非用户后续选择了需要写入 `display.*` 的项目。
 
 ### Q3：语言
 
@@ -126,10 +126,10 @@ allowed-tools: Read, Write, AskUserQuestion
   - `中文（推荐）` — HUD 标签和状态文字使用中文
   - `英文` — HUD 标签和状态文字使用英文
 
-保存为：
+保存规则：
 
-- 中文：`language: "zh"`
-- 英文：`language: "en"`
+- 中文：写入 `language: "zh"`。
+- 英文：新用户默认不写入 `language`，让插件使用默认英文；只有在更新现有配置且需要覆盖已有中文设置时，才写入 `language: "en"`。
 
 ### Q4：关闭项目
 
@@ -140,32 +140,35 @@ allowed-tools: Read, Write, AskUserQuestion
 
 可选项映射：
 
-工具活动、Agent 状态、待办进度需要根据当前布局保存：
+活动类项目需要根据当前布局保存：
 
-- 当前 `rows` 使用 `activity` 时，修改 `activityLine.items.*`。
-- 当前 `rows` 直接使用 `tools` / `agents` / `todos` 独立组件时，修改对应的 `display.show*`。
-- 如果两种布局同时存在，同时修改两处。
-- 新用户四行默认使用 `activity`，不要写入 `display.showTools` / `display.showAgents` / `display.showTodos`。
+- 当前 `rows` 使用 `activity` 时，修改 `activityLine.items.*` 或 `activityLine.warnings.*`。
+- 当前 `rows` 直接使用 `tools` / `agents` / `todos` / `usage` / `memory` / `promptCache` / `sessionTime` 独立组件时，修改对应的 `display.*`。
+- 如果组合组件和独立组件同时存在，同时修改两处。
+- 新用户四行默认使用 `activity`，不要为了 activity 内部开关写入 `display.showTools` / `display.showAgents` / `display.showTodos` / `display.showUsage` / `display.showMemoryUsage` / `display.showPromptCache`。
 
 | 选项 | 配置 |
 |---|---|
 | 工具活动 | `activityLine.items.tools` / `display.showTools` |
 | Agent 状态 | `activityLine.items.agents` / `display.showAgents` |
 | 待办进度 | `activityLine.items.todos` / `display.showTodos` |
+| 会话时间 | `activityLine.items.sessionTime` / `display.showSessionStartDate` + `display.showLastResponseAt` |
+| 使用率限制 | `activityLine.warnings.usage` / `display.showUsage` |
+| 记忆/内存 | `activityLine.warnings.memory` / `display.showMemoryUsage` |
+| 环境告警 | `activityLine.warnings.environment` |
+| 提示缓存倒计时 | `activityLine.warnings.promptCache` / `display.showPromptCache` |
 | 项目名称 | `display.showProject` |
+| 额外工作目录 | `display.showAddedDirs` |
 | Git 状态 | `gitStatus.enabled` |
 | 配置计数 | `display.showConfigCounts` |
 | Token 细分 | `display.showTokenBreakdown` |
 | 输出速度 | `display.showSpeed` |
-| 使用率限制 | `display.showUsage` |
-| 紧凑使用率 | `display.usageCompact` |
-| Session 时长 | `display.showSessionTokens` |
+| 使用率紧凑模式 | `display.usageCompact` |
+| 使用率进度条 | `display.usageBarEnabled` |
+| 会话 Token | `display.showSessionTokens` |
 | 费用 | `display.showCost` |
 | Claude Code 版本 | `display.showClaudeCodeVersion` |
-| 记忆/内存 | `display.showMemoryUsage` |
-| 提示缓存倒计时 | `display.showPromptCache` |
 | 输出风格 | `display.showOutputStyle` |
-| 使用率进度条 | `display.usageBarEnabled` |
 
 ### Q5：开启项目
 
@@ -233,10 +236,10 @@ allowed-tools: Read, Write, AskUserQuestion
 - question: `是否调整行布局或重置为完整配置？`
 - multiSelect: false
 - options:
-  - `保持当前` — 不改 `rows` / `rowOverflow`
-  - `四行默认` — 写入默认四行 `rows`，`rowOverflow: "truncate"`，并使用 `activity` 组合行显示工具/Agent/待办
-  - `单行核心` — 写入单行核心 `rows`，`rowOverflow: "truncate"`
-  - `重置为完整` — 写入四行默认布局并开启常用显示项
+  - `保持当前` — 不改 `rows` / `rowOverflow` / `activityLine`
+  - `四行默认` — 写入默认四行 `rows`，`rowOverflow: "truncate"`，并写入默认 `activityLine`（提示缓存默认关闭）
+  - `单行核心` — 写入单行核心 `rows`，`rowOverflow: "truncate"`；不主动写入 `activityLine`
+  - `重置为完整` — 写入四行默认布局、默认 `activityLine`、启用 Git，并恢复常用显示项默认值
 
 ### Q5：语言
 
@@ -266,11 +269,12 @@ allowed-tools: Read, Write, AskUserQuestion
 
 1. 保留用户已有的未知字段和高级手动配置。
 2. 只修改本次向导涉及的字段。不要写入 `lineLayout`；布局只通过 `rows` 和 `rowOverflow` 表达。
-3. 保持 JSON 缩进为 2 个空格。
-4. 写入 `~/.claude/plugins/claude-hud-plus/config.json`。
-5. 如果父目录不存在，创建父目录。
+3. 新用户默认不要写普通 `display` 块；只有用户显式选择了需要 `display.*` 的高级/独立组件开关时才写入。
+4. 保持 JSON 缩进为 2 个空格。
+5. 写入 `~/.claude/plugins/claude-hud-plus/config.json`。
+6. 如果父目录不存在，用 Bash 创建父目录后再写入。
 
-保存前询问：
+保存前先展示将要写入的 JSON 预览，并用 1-3 条列出本次变更摘要。然后询问：
 
 - header: `确认`
 - question: `是否保存这些 HUD 配置变更？`
