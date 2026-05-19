@@ -314,21 +314,20 @@ ANTHROPIC_DEFAULT_*_MODEL
 询问：
 
 - header: `功能`
-- question: `是否调整初始化 HUD 配置？默认显示模型、上下文、项目/Git、会话 Token 和工具/Agent/待办四行信息，并默认隐藏使用率。`
+- question: `是否调整初始化 HUD 配置？默认显示模型、上下文、项目/Git、会话 Token 和工具/Agent/待办四行信息，默认隐藏使用率，并使用英文标签。`
 - multiSelect: true
 - options:
   - `隐藏活动行` — 关闭工具、Agent 和待办显示，并移除活动行
   - `显示使用率` — 显示 Claude 订阅用户的使用率限制（可用时）
-  - `中文标签` — 将 HUD 标签语言设置为中文
-  - `保持默认` — 使用四行默认布局和默认 Plus 色盘
+  - `中文标签` — 写入 `language: "zh"`，将 HUD 标签语言设置为中文
+  - `保持默认` — 使用四行默认布局、英文标签和默认 Plus 色盘
 
 如果用户选择了任何会改变配置的选项，写入 `~/.claude/plugins/claude-hud-plus/config.json`。
 
-配置示例，保留当前默认四行布局和默认 Plus 色盘，只应用用户选择的选项：
+配置示例，保留当前默认四行布局和默认 Plus 色盘，只应用用户选择的选项。默认不要写入 `language`；只有用户选择 `中文标签` 时才写入 `"language": "zh"`：
 
 ```json
 {
-  "language": "zh",
   "rows": [
     ["model", "contextBar", "contextValue"],
     ["project", "addedDirs", "git"],

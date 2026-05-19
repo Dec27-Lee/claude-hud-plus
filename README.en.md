@@ -313,7 +313,6 @@ Example fallback snapshot:
 
 ```json
 {
-  "language": "zh",
   "rows": [
     ["model", "contextBar", "contextValue"],
     ["project", "addedDirs", "git"],
