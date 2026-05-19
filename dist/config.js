@@ -22,8 +22,27 @@ export const DEFAULT_ROWS = [
     ['model', 'contextBar', 'contextValue'],
     ['project', 'addedDirs', 'git'],
     ['sessionTokens'],
-    ['tools', 'agents', 'todos'],
+    ['activity'],
 ];
+const DEFAULT_ACTIVITY_LINE_ITEMS = ['todos', 'agents', 'tools', 'sessionTime'];
+const DEFAULT_ACTIVITY_LINE_WARNINGS = ['usage', 'memory', 'environment', 'promptCache'];
+const DEFAULT_ACTIVITY_LINE = {
+    mode: 'auto',
+    maxWidthRatio: 0.9,
+    toolNameFormat: 'short',
+    items: {
+        todos: true,
+        agents: true,
+        tools: true,
+        sessionTime: false,
+    },
+    warnings: {
+        usage: true,
+        memory: true,
+        environment: true,
+        promptCache: true,
+    },
+};
 const KNOWN_ELEMENTS = new Set(DEFAULT_ELEMENT_ORDER);
 const KNOWN_ROW_ITEMS = new Set([
     'model',
@@ -40,6 +59,7 @@ const KNOWN_ROW_ITEMS = new Set([
     'tools',
     'agents',
     'todos',
+    'activity',
     'sessionTime',
     'customLine',
 ]);
@@ -47,6 +67,13 @@ export const DEFAULT_CONFIG = {
     language: 'en',
     rows: DEFAULT_ROWS.map(row => [...row]),
     rowOverflow: 'truncate',
+    activityLine: {
+        mode: DEFAULT_ACTIVITY_LINE.mode,
+        maxWidthRatio: DEFAULT_ACTIVITY_LINE.maxWidthRatio,
+        toolNameFormat: DEFAULT_ACTIVITY_LINE.toolNameFormat,
+        items: { ...DEFAULT_ACTIVITY_LINE.items },
+        warnings: { ...DEFAULT_ACTIVITY_LINE.warnings },
+    },
     showSeparators: false,
     pathLevels: 1,
     maxWidth: null,
@@ -150,6 +177,36 @@ function validateModelFormat(value) {
 }
 function validateTimeFormat(value) {
     return value === 'relative' || value === 'absolute' || value === 'both';
+}
+function validateActivityMode(value) {
+    return value === 'auto' || value === 'details' || value === 'summary';
+}
+function validateToolNameFormat(value) {
+    return value === 'full' || value === 'short';
+}
+function validateActivityItems(value) {
+    return validateToggleObject(value, DEFAULT_ACTIVITY_LINE.items, DEFAULT_ACTIVITY_LINE_ITEMS);
+}
+function validateActivityWarnings(value) {
+    return validateToggleObject(value, DEFAULT_ACTIVITY_LINE.warnings, DEFAULT_ACTIVITY_LINE_WARNINGS);
+}
+function validateToggleObject(value, fallback, order) {
+    const result = { ...fallback };
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        return result;
+    }
+    const raw = value;
+    for (const key of order) {
+        if (typeof raw[key] === 'boolean') {
+            result[key] = raw[key];
+        }
+    }
+    return result;
+}
+function validateRatio(value, fallback) {
+    return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1
+        ? value
+        : fallback;
 }
 function validateColorName(value) {
     return value === 'dim'
@@ -351,6 +408,19 @@ export function mergeConfig(userConfig) {
         : DEFAULT_CONFIG.language;
     const rows = validateRows(migrated.rows);
     const rowOverflow = validateRowOverflow(migrated.rowOverflow);
+    const activityLineInput = migrated.activityLine;
+    const displayInput = migrated.display;
+    const rawActivityMode = activityLineInput?.mode ?? displayInput?.activityMode;
+    const rawToolNameFormat = activityLineInput?.toolNameFormat ?? displayInput?.toolNameFormat;
+    const activityLine = {
+        mode: validateActivityMode(rawActivityMode) ? rawActivityMode : DEFAULT_CONFIG.activityLine.mode,
+        maxWidthRatio: validateRatio(activityLineInput?.maxWidthRatio ?? displayInput?.activityMaxWidthRatio, DEFAULT_CONFIG.activityLine.maxWidthRatio),
+        toolNameFormat: validateToolNameFormat(rawToolNameFormat)
+            ? rawToolNameFormat
+            : DEFAULT_CONFIG.activityLine.toolNameFormat,
+        items: validateActivityItems(activityLineInput?.items),
+        warnings: validateActivityWarnings(activityLineInput?.warnings),
+    };
     const showSeparators = typeof migrated.showSeparators === 'boolean'
         ? migrated.showSeparators
         : DEFAULT_CONFIG.showSeparators;
@@ -537,7 +607,7 @@ export function mergeConfig(userConfig) {
         contextBands: validateColorBands(migrated.colors?.contextBands),
         usageBands: validateColorBands(migrated.colors?.usageBands),
     };
-    return { language, rows, rowOverflow, showSeparators, pathLevels, maxWidth, forceMaxWidth, elementOrder, gitStatus, display, colors };
+    return { language, rows, rowOverflow, activityLine, showSeparators, pathLevels, maxWidth, forceMaxWidth, elementOrder, gitStatus, display, colors };
 }
 export async function loadConfig() {
     const configPath = getConfigPath();

@@ -251,6 +251,140 @@ test('render model item shows routed model without CCR provider suffix', async (
   }
 });
 
+test('render rows layout keeps agents item on one configured row', () => {
+  const ctx = baseContext();
+  ctx.config = mergeConfig({
+    rows: [['tools', 'agents', 'todos']],
+    rowOverflow: 'truncate',
+  });
+  ctx.transcript.tools = [{
+    id: 'tool-1',
+    name: 'Bash',
+    status: 'completed',
+    startTime: new Date('2024-01-01T00:00:00.000Z'),
+    endTime: new Date('2024-01-01T00:00:01.000Z'),
+  }];
+  ctx.transcript.agents = [
+    {
+      id: 'agent-1',
+      type: 'Explore',
+      description: 'Explore status stdin',
+      status: 'completed',
+      startTime: new Date('2024-01-01T00:00:00.000Z'),
+      endTime: new Date('2024-01-01T00:00:56.000Z'),
+    },
+    {
+      id: 'agent-2',
+      type: 'Plan',
+      description: 'Plan target layout',
+      status: 'completed',
+      startTime: new Date('2024-01-01T00:00:00.000Z'),
+      endTime: new Date('2024-01-01T00:00:44.000Z'),
+    },
+  ];
+
+  assert.deepEqual(captureRenderLines(ctx), [
+    '✓ Bash ×1 ✓ Explore: Explore status stdin (56s) | ✓ Plan: Plan target layout (44s)',
+  ]);
+});
+
+test('render activity row auto-summarizes when details exceed width', () => {
+  const ctx = baseContext();
+  ctx.config = mergeConfig({
+    rows: [['activity']],
+    rowOverflow: 'truncate',
+    activityLine: { mode: 'auto', maxWidthRatio: 0.9 },
+  });
+  ctx.transcript.tools = [
+    { id: 'tool-1', name: 'Bash', status: 'completed', startTime: new Date(), endTime: new Date() },
+    { id: 'tool-2', name: 'mcp__chrome-devtools__take_snapshot', status: 'completed', startTime: new Date(), endTime: new Date() },
+    { id: 'tool-3', name: 'Read', status: 'completed', startTime: new Date(), endTime: new Date() },
+  ];
+  ctx.transcript.agents = [
+    { id: 'agent-1', type: 'Explore', description: 'Find shell nav logic', status: 'completed', startTime: new Date('2024-01-01T00:00:00.000Z'), endTime: new Date('2024-01-01T00:01:10.000Z') },
+    { id: 'agent-2', type: 'Explore', description: 'Find custom nav pages', status: 'completed', startTime: new Date('2024-01-01T00:00:00.000Z'), endTime: new Date('2024-01-01T00:01:14.000Z') },
+  ];
+  ctx.transcript.todos = [
+    { content: '接入运行时服务端诊断并处理异常展示', status: 'in_progress' },
+    { content: '已完成项', status: 'completed' },
+    { content: '待处理项', status: 'pending' },
+  ];
+
+  assert.deepEqual(withTerminal(80, () => captureRenderLines(ctx)), [
+    '▸ 接入运行时服务端诊断并处理异常展示 (1/3) | ✓ Agents 2 | ✓ Tools 3',
+  ]);
+});
+
+test('render activity row uses detailed output when it fits', () => {
+  const ctx = baseContext();
+  ctx.config = mergeConfig({
+    rows: [['activity']],
+    rowOverflow: 'truncate',
+    activityLine: { mode: 'auto' },
+  });
+  ctx.transcript.tools = [{ id: 'tool-1', name: 'mcp__chrome-devtools__take_snapshot', status: 'completed', startTime: new Date(), endTime: new Date() }];
+
+  assert.deepEqual(withTerminal(160, () => captureRenderLines(ctx)), [
+    '✓ chrome.snapshot ×1',
+  ]);
+});
+
+test('render activity row respects item toggles', () => {
+  const ctx = baseContext();
+  ctx.config = mergeConfig({
+    rows: [['activity']],
+    activityLine: {
+      mode: 'summary',
+      items: { todos: false, agents: false, tools: true, sessionTime: false },
+      warnings: { usage: false, memory: false, environment: false, promptCache: false },
+    },
+  });
+  ctx.transcript.tools = [{ id: 'tool-1', name: 'Bash', status: 'completed', startTime: new Date(), endTime: new Date() }];
+  ctx.transcript.agents = [{ id: 'agent-1', type: 'Explore', status: 'completed', startTime: new Date(), endTime: new Date() }];
+  ctx.transcript.todos = [{ content: 'Hidden todo', status: 'in_progress' }];
+
+  assert.deepEqual(captureRenderLines(ctx), ['✓ Tools 1']);
+});
+
+test('render activity row ignores display component toggles', () => {
+  const ctx = baseContext();
+  ctx.config = mergeConfig({
+    rows: [['activity']],
+    activityLine: {
+      mode: 'summary',
+      items: { todos: true, agents: true, tools: true, sessionTime: false },
+      warnings: { usage: false, memory: false, environment: false, promptCache: false },
+    },
+    display: { showTools: false, showAgents: false, showTodos: false },
+  });
+  ctx.transcript.tools = [{ id: 'tool-1', name: 'Bash', status: 'completed', startTime: new Date(), endTime: new Date() }];
+  ctx.transcript.agents = [{ id: 'agent-1', type: 'Explore', status: 'completed', startTime: new Date(), endTime: new Date() }];
+  ctx.transcript.todos = [{ content: 'Visible in activity', status: 'in_progress' }];
+
+  assert.deepEqual(captureRenderLines(ctx), [
+    '▸ Visible in activity (0/1) | ✓ Agents 1 | ✓ Tools 1',
+  ]);
+});
+
+test('render activity details ignore display component toggles', () => {
+  const ctx = baseContext();
+  ctx.config = mergeConfig({
+    rows: [['activity']],
+    activityLine: {
+      mode: 'details',
+      items: { todos: true, agents: false, tools: true, sessionTime: false },
+      warnings: { usage: false, memory: false, environment: false, promptCache: false },
+    },
+    display: { showTools: false, showTodos: false },
+  });
+  ctx.transcript.tools = [{ id: 'tool-1', name: 'Bash', status: 'completed', startTime: new Date(), endTime: new Date() }];
+  ctx.transcript.todos = [{ content: 'Visible in activity', status: 'in_progress' }];
+
+  assert.deepEqual(captureRenderLines(ctx), [
+    '▸ Visible in activity (0/1) ✓ Bash ×1',
+  ]);
+});
+
 test('render rows layout supports customLine as a configured row item', () => {
   const ctx = baseContext();
   ctx.config = mergeConfig({

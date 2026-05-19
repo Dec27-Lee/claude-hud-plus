@@ -12,8 +12,12 @@ export type GitBranchOverflowMode = 'truncate' | 'wrap';
  */
 export type ModelFormatMode = 'full' | 'compact' | 'short';
 export type TimeFormatMode = 'relative' | 'absolute' | 'both';
+export type ActivityMode = 'auto' | 'details' | 'summary';
+export type ActivityItem = 'todos' | 'agents' | 'tools' | 'sessionTime';
+export type ActivityWarningItem = 'usage' | 'memory' | 'environment' | 'promptCache';
+export type ToolNameFormat = 'full' | 'short';
 export type HudElement = 'project' | 'addedDirs' | 'context' | 'usage' | 'promptCache' | 'memory' | 'environment' | 'tools' | 'agents' | 'todos' | 'sessionTime';
-export type HudRowItem = 'model' | 'contextBar' | 'contextValue' | 'project' | 'git' | 'addedDirs' | 'sessionTokens' | 'usage' | 'promptCache' | 'memory' | 'environment' | 'tools' | 'agents' | 'todos' | 'sessionTime' | 'customLine';
+export type HudRowItem = 'model' | 'contextBar' | 'contextValue' | 'project' | 'git' | 'addedDirs' | 'sessionTokens' | 'usage' | 'promptCache' | 'memory' | 'environment' | 'tools' | 'agents' | 'todos' | 'activity' | 'sessionTime' | 'customLine';
 export type HudRow = HudRowItem[];
 export type RowOverflowMode = 'truncate' | 'wrap';
 export type AddedDirsLayout = 'inline' | 'line';
@@ -44,10 +48,20 @@ export interface HudColorOverrides {
 export declare const DEFAULT_ELEMENT_ORDER: HudElement[];
 export declare const DEFAULT_MERGE_GROUPS: HudElement[][];
 export declare const DEFAULT_ROWS: HudRow[];
+export type ActivityItemToggles = Record<ActivityItem, boolean>;
+export type ActivityWarningToggles = Record<ActivityWarningItem, boolean>;
+export interface ActivityLineConfig {
+    mode: ActivityMode;
+    maxWidthRatio: number;
+    toolNameFormat: ToolNameFormat;
+    items: ActivityItemToggles;
+    warnings: ActivityWarningToggles;
+}
 export interface HudConfig {
     language: Language;
     rows: HudRow[];
     rowOverflow: RowOverflowMode;
+    activityLine: ActivityLineConfig;
     showSeparators: boolean;
     pathLevels: 1 | 2 | 3;
     maxWidth: number | null;

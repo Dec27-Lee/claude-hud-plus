@@ -2,6 +2,24 @@
 
 本文件记录 Claude HUD Plus 的重要变更。
 
+## [0.1.3]
+
+### 已新增
+
+- 新增 `activity` 组合行组件，默认第四行可在一行内展示待办、Agent、工具活动，以及使用率、内存、环境和提示缓存等活动告警。
+- 新增顶层 `activityLine` 配置，用于控制活动行模式、宽度阈值、工具名显示方式，以及 `items` / `warnings` 的 true/false 开关。
+
+### 已变更
+
+- 默认四行布局的第四行从独立 `tools` / `agents` / `todos` 组件改为 `activity` 组合组件，过长时可自动降级为摘要。
+- `display.showTools` / `display.showAgents` / `display.showTodos` 仅控制独立 row item，不再影响 `activity` 组合组件；活动行内部统一由 `activityLine.items.*` 控制。
+- `/claude-hud-plus:setup` 和 `/claude-hud-plus:configure` 的默认配置示例改为 `activityLine`，新用户默认不再写入普通 `display` 块。
+
+### 已修复
+
+- 修复 rows 布局中 Agent 状态可能把一个配置行拆成多行的问题。
+- 修复活动行内 MCP 工具名过长的问题，默认缩短常见 MCP 工具名。
+
 ## [0.1.2]
 
 ### 已修复

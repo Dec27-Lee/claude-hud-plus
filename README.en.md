@@ -114,7 +114,7 @@ Tokens 145.2M (in: 11.4M, out: 378k, cache: 133.4M)
 - **Line 3** — Cumulative session tokens
 - **Line 4** — Tool activity, Agent status, and todo progress when active
 
-The layout is defined by `rows` in `config.json`, so you can choose how many lines to render and which components appear on each line. Claude Code's native permission-mode prompt, such as bypass permissions, is not rendered by the HUD. The default Plus profile keeps usage limits hidden; enable `display.showUsage` if you want to show subscriber usage data.
+The layout is defined by `rows` in `config.json`, so you can choose how many lines to render and which components appear on each line. The default fourth line uses the `activity` combo component, controlled by the top-level `activityLine` config. Claude Code's native permission-mode prompt, such as bypass permissions, is not rendered by the HUD. The default Plus profile keeps standalone usage limits hidden; enable usage inside `activityLine.warnings.usage`, or add `"usage"` to `rows` and enable `display.showUsage` for a standalone usage component.
 
 ---
 
@@ -162,7 +162,7 @@ After choosing a preset, you can turn individual elements on or off.
 
 ### Manual Configuration
 
-Edit `~/.claude/plugins/claude-hud-plus/config.json` directly for advanced settings such as `rows`, `rowOverflow`, `colors.*`,
+Edit `~/.claude/plugins/claude-hud-plus/config.json` directly for advanced settings such as `rows`, `rowOverflow`, `activityLine`, `colors.*`,
 `pathLevels`, `maxWidth`, threshold overrides, `display.timeFormat`, and `display.promptCacheTtlSeconds`. Running `/claude-hud-plus:configure`
 preserves those manual settings while still letting you change `language`, row layout, and the common
 guided toggles.
@@ -174,8 +174,13 @@ Chinese HUD labels are available as an explicit opt-in. English stays the defaul
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `language` | `en` \| `zh` | `en` | HUD label language. English is the default; set `zh` to enable Chinese labels. |
-| `rows` | string[][] | `[["model","contextBar","contextValue"],["project","addedDirs","git"],["sessionTokens"],["tools","agents","todos"]]` | HUD row layout. The outer array defines lines; each inner array defines components on that line. |
+| `rows` | string[][] | `[["model","contextBar","contextValue"],["project","addedDirs","git"],["sessionTokens"],["activity"]]` | HUD row layout. The outer array defines lines; each inner array defines components on that line; `"activity"` is the activity combo component. |
 | `rowOverflow` | `truncate` \| `wrap` | `truncate` | Truncate overlong rows, or wrap at supported separator boundaries. |
+| `activityLine.mode` | `auto` \| `details` \| `summary` | `auto` | Display mode for the `"activity"` combo component; `auto` falls back to summary when details exceed the width limit. |
+| `activityLine.maxWidthRatio` | number | `0.9` | Maximum share of terminal width used by activity details in `auto` mode before summary fallback. |
+| `activityLine.toolNameFormat` | `short` \| `full` | `short` | Whether to shorten MCP tool names inside the activity line, e.g. `mcp__chrome-devtools__take_snapshot` → `chrome.snapshot`. |
+| `activityLine.items.*` | boolean | see defaults | Toggles activity-line items: `todos`, `agents`, `tools`, and `sessionTime`. |
+| `activityLine.warnings.*` | boolean | see defaults | Toggles activity-line warnings: `usage`, `memory`, `environment`, and `promptCache`. |
 | `pathLevels` | 1-3 | 1 | Directory levels to show in project path |
 | `maxWidth` | number \| `null` | `null` | Optional fallback width used only when terminal width detection fails completely |
 | `forceMaxWidth` | boolean | false | Always use `maxWidth` when it is set, even if terminal width detection returns a smaller value |
@@ -208,9 +213,9 @@ Chinese HUD labels are available as an explicit opt-in. English stays the defaul
 | `display.externalUsagePath` | string | `""` | Optional path to a local usage snapshot file used only when stdin `rate_limits` are missing |
 | `display.externalUsageFreshnessMs` | number | `300000` | Maximum allowed age for the external usage snapshot before it is ignored |
 | `display.showTokenBreakdown` | boolean | true | Show token details at high context (85%+) |
-| `display.showTools` | boolean | true | Show tools activity line |
-| `display.showAgents` | boolean | true | Show agents activity line |
-| `display.showTodos` | boolean | true | Show todos progress line |
+| `display.showTools` | boolean | true | Show the standalone `"tools"` row item when `rows` uses it directly; does not affect the `activity` combo component |
+| `display.showAgents` | boolean | true | Show the standalone `"agents"` row item when `rows` uses it directly; does not affect the `activity` combo component |
+| `display.showTodos` | boolean | true | Show the standalone `"todos"` row item when `rows` uses it directly; does not affect the `activity` combo component |
 | `display.showSessionName` | boolean | false | Show session slug or custom title from `/rename` |
 | `display.showSessionTokens` | boolean | true | Show cumulative session tokens; the default third row uses this component |
 | `display.showSessionStartDate` | boolean | false | Show the transcript session start timestamp |
@@ -247,7 +252,7 @@ Supported color names: `dim`, `red`, `green`, `yellow`, `magenta`, `cyan`, `brig
 
 ### Usage Limits
 
-Usage data is available by default when Claude Code provides subscriber `rate_limits` data on stdin. To render it, include `"usage"` in `rows`, for example as its own row or beside the context components.
+Usage data is available by default when Claude Code provides subscriber `rate_limits` data on stdin. The default four-line layout can show it inside the activity line via `activityLine.warnings.usage`; to render it as a standalone component, include `"usage"` in `rows`, for example as its own row or beside the context components.
 
 Set `display.usageValue` to `remaining` to show quota left instead of quota used. Warning colors and 7-day threshold checks still use the underlying used percentage.
 
@@ -313,24 +318,32 @@ Example fallback snapshot:
     ["model", "contextBar", "contextValue"],
     ["project", "addedDirs", "git"],
     ["sessionTokens"],
-    ["tools", "agents", "todos"]
+    ["activity"]
   ],
   "rowOverflow": "truncate",
+  "activityLine": {
+    "mode": "auto",
+    "maxWidthRatio": 0.9,
+    "toolNameFormat": "short",
+    "items": {
+      "todos": true,
+      "agents": true,
+      "tools": true,
+      "sessionTime": false
+    },
+    "warnings": {
+      "usage": true,
+      "memory": true,
+      "environment": true,
+      "promptCache": true
+    }
+  },
   "pathLevels": 2,
   "gitStatus": {
     "enabled": true,
     "showDirty": true,
     "showAheadBehind": true,
     "showFileStats": true
-  },
-  "display": {
-    "showTools": true,
-    "showAgents": true,
-    "showTodos": true,
-    "showUsage": false,
-    "showConfigCounts": true,
-    "showDuration": true,
-    "showMemoryUsage": true
   },
   "colors": {
     "context": "#22D3EE",

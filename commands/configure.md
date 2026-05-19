@@ -56,14 +56,25 @@ allowed-tools: Read, Write, AskUserQuestion
     ["model", "contextBar", "contextValue"],
     ["project", "addedDirs", "git"],
     ["sessionTokens"],
-    ["tools", "agents", "todos"]
+    ["activity"]
   ],
   "rowOverflow": "truncate",
-  "display": {
-    "showTools": true,
-    "showAgents": true,
-    "showTodos": true,
-    "showUsage": false
+  "activityLine": {
+    "mode": "auto",
+    "maxWidthRatio": 0.9,
+    "toolNameFormat": "short",
+    "items": {
+      "todos": true,
+      "agents": true,
+      "tools": true,
+      "sessionTime": false
+    },
+    "warnings": {
+      "usage": true,
+      "memory": true,
+      "environment": true,
+      "promptCache": true
+    }
   }
 }
 ```
@@ -77,12 +88,7 @@ allowed-tools: Read, Write, AskUserQuestion
     ["project", "addedDirs", "git"],
     ["sessionTokens"]
   ],
-  "rowOverflow": "truncate",
-  "display": {
-    "showTools": false,
-    "showAgents": false,
-    "showTodos": false
-  }
+  "rowOverflow": "truncate"
 }
 ```
 
@@ -134,11 +140,18 @@ allowed-tools: Read, Write, AskUserQuestion
 
 可选项映射：
 
+工具活动、Agent 状态、待办进度需要根据当前布局保存：
+
+- 当前 `rows` 使用 `activity` 时，修改 `activityLine.items.*`。
+- 当前 `rows` 直接使用 `tools` / `agents` / `todos` 独立组件时，修改对应的 `display.show*`。
+- 如果两种布局同时存在，同时修改两处。
+- 新用户四行默认使用 `activity`，不要写入 `display.showTools` / `display.showAgents` / `display.showTodos`。
+
 | 选项 | 配置 |
 |---|---|
-| 工具活动 | `display.showTools` |
-| Agent 状态 | `display.showAgents` |
-| 待办进度 | `display.showTodos` |
+| 工具活动 | `activityLine.items.tools` / `display.showTools` |
+| Agent 状态 | `activityLine.items.agents` / `display.showAgents` |
+| 待办进度 | `activityLine.items.todos` / `display.showTodos` |
 | 项目名称 | `display.showProject` |
 | Git 状态 | `gitStatus.enabled` |
 | 配置计数 | `display.showConfigCounts` |
@@ -221,7 +234,7 @@ allowed-tools: Read, Write, AskUserQuestion
 - multiSelect: false
 - options:
   - `保持当前` — 不改 `rows` / `rowOverflow`
-  - `四行默认` — 写入默认四行 `rows`，`rowOverflow: "truncate"`，开启工具/Agent/待办并关闭使用率
+  - `四行默认` — 写入默认四行 `rows`，`rowOverflow: "truncate"`，并使用 `activity` 组合行显示工具/Agent/待办
   - `单行核心` — 写入单行核心 `rows`，`rowOverflow: "truncate"`
   - `重置为完整` — 写入四行默认布局并开启常用显示项
 

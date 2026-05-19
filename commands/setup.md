@@ -333,14 +333,25 @@ ANTHROPIC_DEFAULT_*_MODEL
     ["model", "contextBar", "contextValue"],
     ["project", "addedDirs", "git"],
     ["sessionTokens"],
-    ["tools", "agents", "todos"]
+    ["activity"]
   ],
   "rowOverflow": "truncate",
-  "display": {
-    "showTools": true,
-    "showAgents": true,
-    "showTodos": true,
-    "showUsage": false
+  "activityLine": {
+    "mode": "auto",
+    "maxWidthRatio": 0.9,
+    "toolNameFormat": "short",
+    "items": {
+      "todos": true,
+      "agents": true,
+      "tools": true,
+      "sessionTime": false
+    },
+    "warnings": {
+      "usage": true,
+      "memory": true,
+      "environment": true,
+      "promptCache": true
+    }
   },
   "colors": {
     "context": "#22D3EE",

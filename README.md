@@ -113,7 +113,7 @@ Tokens 145.2M (in: 11.4M, out: 378k, cache: 133.4M)
 - **第 3 行** — 当前会话累计 Token
 - **第 4 行** — 活跃工具、Agent 状态和待办进度
 
-布局由 `config.json` 中的 `rows` 定义，想显示几行、每行包含哪些组件都可以调整。Claude Code 原生的权限模式提示（如 bypass permissions）不属于 HUD 输出，不需要在这里配置。Plus 默认配置会隐藏使用率限制；如果需要显示订阅使用率，请开启 `display.showUsage`。
+布局由 `config.json` 中的 `rows` 定义，想显示几行、每行包含哪些组件都可以调整。Claude Code 原生的权限模式提示（如 bypass permissions）不属于 HUD 输出，不需要在这里配置。Plus 默认第四行使用 `activity` 组合组件，具体内容由顶层 `activityLine` 配置控制。Plus 默认配置会隐藏独立使用率限制；如果需要显示订阅使用率，可在 `activityLine.warnings.usage` 中开启活动行内显示，或在 `rows` 中加入 `"usage"` 并开启 `display.showUsage`。
 
 ---
 
@@ -160,7 +160,7 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 
 ### 手动配置
 
-直接编辑 `~/.claude/plugins/claude-hud-plus/config.json` 来配置高级选项，如 `rows`、`rowOverflow`、`colors.*`、`pathLevels`、阈值覆盖、`display.timeFormat` 以及 `display.promptCacheTtlSeconds`。运行 `/claude-hud-plus:configure` 时会保留这些手动设置，同时你仍可更改 `language`、行布局和常用引导式开关。
+直接编辑 `~/.claude/plugins/claude-hud-plus/config.json` 来配置高级选项，如 `rows`、`rowOverflow`、`activityLine`、`colors.*`、`pathLevels`、阈值覆盖、`display.timeFormat` 以及 `display.promptCacheTtlSeconds`。运行 `/claude-hud-plus:configure` 时会保留这些手动设置，同时你仍可更改 `language`、行布局和常用引导式开关。
 
 中文 HUD 标签作为默认关闭、需显式启用的选项提供。除非你在 `/claude-hud-plus:configure` 中选择 `中文` 或在配置中设置 `language`，否则默认使用英文。
 
@@ -169,8 +169,13 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 | 选项 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `language` | `en` \| `zh` | `en` | HUD 标签语言。默认为英文；设为 `zh` 启用中文标签 |
-| `rows` | string[][] | `[["model","contextBar","contextValue"],["project","addedDirs","git"],["sessionTokens"],["tools","agents","todos"]]` | HUD 行布局；外层数组定义行，内层数组定义该行显示的组件 |
+| `rows` | string[][] | `[["model","contextBar","contextValue"],["project","addedDirs","git"],["sessionTokens"],["activity"]]` | HUD 行布局；外层数组定义行，内层数组定义该行显示的组件；`"activity"` 是活动组合组件 |
 | `rowOverflow` | `truncate` \| `wrap` | `truncate` | 行超出终端宽度时截断，或在可分隔处换行 |
+| `activityLine.mode` | `auto` \| `details` \| `summary` | `auto` | 控制 `rows` 中 `"activity"` 组合组件的显示模式；`auto` 会在详情过长时降级为摘要 |
+| `activityLine.maxWidthRatio` | number | `0.9` | `auto` 模式下活动详情最多占用终端宽度的比例，超出后显示摘要 |
+| `activityLine.toolNameFormat` | `short` \| `full` | `short` | 控制活动行内 MCP 工具名是否缩短，例如 `mcp__chrome-devtools__take_snapshot` → `chrome.snapshot` |
+| `activityLine.items.*` | boolean | 见默认配置 | 控制活动行内的 `todos`、`agents`、`tools`、`sessionTime` 是否启用 |
+| `activityLine.warnings.*` | boolean | 见默认配置 | 控制活动行内的 `usage`、`memory`、`environment`、`promptCache` 是否启用 |
 | `pathLevels` | 1-3 | 1 | 项目路径显示的目录层级数 |
 | `maxWidth` | number \| null | null | 终端宽度探测失败时的兜底宽度；默认不设置，优先动态读取实际终端宽度 |
 | `forceMaxWidth` | boolean | false | 是否强制使用 `maxWidth` 覆盖动态探测到的终端宽度 |
@@ -203,9 +208,9 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 | `display.externalUsagePath` | string | `""` | 可选的本地使用率快照文件路径，仅在 stdin `rate_limits` 缺失时使用 |
 | `display.externalUsageFreshnessMs` | number | `300000` | 外部使用率快照允许的最长存活时间，超时后会被忽略 |
 | `display.showTokenBreakdown` | boolean | true | 在高上下文时（85%+）显示 Token 详情 |
-| `display.showTools` | boolean | true | 显示工具活动行 |
-| `display.showAgents` | boolean | true | 显示 Agent 活动行 |
-| `display.showTodos` | boolean | true | 显示待办进度行 |
+| `display.showTools` | boolean | true | 当 `rows` 直接使用 `"tools"` 独立组件时显示工具活动；不影响 `activity` 组合组件 |
+| `display.showAgents` | boolean | true | 当 `rows` 直接使用 `"agents"` 独立组件时显示 Agent 活动；不影响 `activity` 组合组件 |
+| `display.showTodos` | boolean | true | 当 `rows` 直接使用 `"todos"` 独立组件时显示待办进度；不影响 `activity` 组合组件 |
 | `display.showSessionName` | boolean | false | 显示会话 slug 或 `/rename` 设置的自定义标题 |
 | `display.showSessionTokens` | boolean | true | 显示当前会话累计 Token；默认 rows 的第三行使用它 |
 | `display.showSessionStartDate` | boolean | false | 显示 transcript 会话开始时间 |
@@ -242,7 +247,7 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 
 ### 使用率限制
 
-当 Claude Code 在 stdin 上提供订阅用户 `rate_limits` 数据时，使用率组件默认可用。若要显示它，请在 `rows` 中加入 `"usage"`，例如追加 `["usage"]` 或把它放到上下文行。
+当 Claude Code 在 stdin 上提供订阅用户 `rate_limits` 数据时，使用率组件默认可用。默认四行布局会通过 `activityLine.warnings.usage` 在活动行中显示使用率；若要把它作为独立组件显示，请在 `rows` 中加入 `"usage"`，例如追加 `["usage"]` 或把它放到上下文行。
 
 将 `display.usageValue` 设为 `remaining` 可显示剩余额度，而不是已用百分比。警告颜色和 7 天阈值判断仍使用底层已用百分比。
 
@@ -306,24 +311,32 @@ ClaudeHUD 优先使用官方状态栏 stdin 负载中的使用率数据。如果
     ["model", "contextBar", "contextValue"],
     ["project", "addedDirs", "git"],
     ["sessionTokens"],
-    ["tools", "agents", "todos"]
+    ["activity"]
   ],
   "rowOverflow": "truncate",
+  "activityLine": {
+    "mode": "auto",
+    "maxWidthRatio": 0.9,
+    "toolNameFormat": "short",
+    "items": {
+      "todos": true,
+      "agents": true,
+      "tools": true,
+      "sessionTime": false
+    },
+    "warnings": {
+      "usage": true,
+      "memory": true,
+      "environment": true,
+      "promptCache": true
+    }
+  },
   "pathLevels": 2,
   "gitStatus": {
     "enabled": true,
     "showDirty": true,
     "showAheadBehind": true,
     "showFileStats": true
-  },
-  "display": {
-    "showTools": true,
-    "showAgents": true,
-    "showTodos": true,
-    "showUsage": false,
-    "showConfigCounts": true,
-    "showDuration": true,
-    "showMemoryUsage": true
   },
   "colors": {
     "context": "#22D3EE",

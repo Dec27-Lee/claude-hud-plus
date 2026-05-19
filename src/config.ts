@@ -18,8 +18,12 @@ export type GitBranchOverflowMode = 'truncate' | 'wrap';
  */
 export type ModelFormatMode = 'full' | 'compact' | 'short';
 export type TimeFormatMode = 'relative' | 'absolute' | 'both';
+export type ActivityMode = 'auto' | 'details' | 'summary';
+export type ActivityItem = 'todos' | 'agents' | 'tools' | 'sessionTime';
+export type ActivityWarningItem = 'usage' | 'memory' | 'environment' | 'promptCache';
+export type ToolNameFormat = 'full' | 'short';
 export type HudElement = 'project' | 'addedDirs' | 'context' | 'usage' | 'promptCache' | 'memory' | 'environment' | 'tools' | 'agents' | 'todos' | 'sessionTime';
-export type HudRowItem = 'model' | 'contextBar' | 'contextValue' | 'project' | 'git' | 'addedDirs' | 'sessionTokens' | 'usage' | 'promptCache' | 'memory' | 'environment' | 'tools' | 'agents' | 'todos' | 'sessionTime' | 'customLine';
+export type HudRowItem = 'model' | 'contextBar' | 'contextValue' | 'project' | 'git' | 'addedDirs' | 'sessionTokens' | 'usage' | 'promptCache' | 'memory' | 'environment' | 'tools' | 'agents' | 'todos' | 'activity' | 'sessionTime' | 'customLine';
 export type HudRow = HudRowItem[];
 export type RowOverflowMode = 'truncate' | 'wrap';
 
@@ -82,8 +86,29 @@ export const DEFAULT_ROWS: HudRow[] = [
   ['model', 'contextBar', 'contextValue'],
   ['project', 'addedDirs', 'git'],
   ['sessionTokens'],
-  ['tools', 'agents', 'todos'],
+  ['activity'],
 ];
+
+const DEFAULT_ACTIVITY_LINE_ITEMS: ActivityItem[] = ['todos', 'agents', 'tools', 'sessionTime'];
+const DEFAULT_ACTIVITY_LINE_WARNINGS: ActivityWarningItem[] = ['usage', 'memory', 'environment', 'promptCache'];
+
+const DEFAULT_ACTIVITY_LINE: ActivityLineConfig = {
+  mode: 'auto',
+  maxWidthRatio: 0.9,
+  toolNameFormat: 'short',
+  items: {
+    todos: true,
+    agents: true,
+    tools: true,
+    sessionTime: false,
+  },
+  warnings: {
+    usage: true,
+    memory: true,
+    environment: true,
+    promptCache: true,
+  },
+};
 
 const KNOWN_ELEMENTS = new Set<HudElement>(DEFAULT_ELEMENT_ORDER);
 const KNOWN_ROW_ITEMS = new Set<HudRowItem>([
@@ -101,14 +126,27 @@ const KNOWN_ROW_ITEMS = new Set<HudRowItem>([
   'tools',
   'agents',
   'todos',
+  'activity',
   'sessionTime',
   'customLine',
 ]);
+
+export type ActivityItemToggles = Record<ActivityItem, boolean>;
+export type ActivityWarningToggles = Record<ActivityWarningItem, boolean>;
+
+export interface ActivityLineConfig {
+  mode: ActivityMode;
+  maxWidthRatio: number;
+  toolNameFormat: ToolNameFormat;
+  items: ActivityItemToggles;
+  warnings: ActivityWarningToggles;
+}
 
 export interface HudConfig {
   language: Language;
   rows: HudRow[];
   rowOverflow: RowOverflowMode;
+  activityLine: ActivityLineConfig;
   showSeparators: boolean;
   pathLevels: 1 | 2 | 3;
   maxWidth: number | null;
@@ -174,6 +212,13 @@ export const DEFAULT_CONFIG: HudConfig = {
   language: 'en',
   rows: DEFAULT_ROWS.map(row => [...row]),
   rowOverflow: 'truncate',
+  activityLine: {
+    mode: DEFAULT_ACTIVITY_LINE.mode,
+    maxWidthRatio: DEFAULT_ACTIVITY_LINE.maxWidthRatio,
+    toolNameFormat: DEFAULT_ACTIVITY_LINE.toolNameFormat,
+    items: { ...DEFAULT_ACTIVITY_LINE.items },
+    warnings: { ...DEFAULT_ACTIVITY_LINE.warnings },
+  },
   showSeparators: false,
   pathLevels: 1,
   maxWidth: null,
@@ -286,6 +331,44 @@ function validateModelFormat(value: unknown): value is ModelFormatMode {
 
 function validateTimeFormat(value: unknown): value is TimeFormatMode {
   return value === 'relative' || value === 'absolute' || value === 'both';
+}
+
+function validateActivityMode(value: unknown): value is ActivityMode {
+  return value === 'auto' || value === 'details' || value === 'summary';
+}
+
+function validateToolNameFormat(value: unknown): value is ToolNameFormat {
+  return value === 'full' || value === 'short';
+}
+
+function validateActivityItems(value: unknown): ActivityItemToggles {
+  return validateToggleObject(value, DEFAULT_ACTIVITY_LINE.items, DEFAULT_ACTIVITY_LINE_ITEMS);
+}
+
+function validateActivityWarnings(value: unknown): ActivityWarningToggles {
+  return validateToggleObject(value, DEFAULT_ACTIVITY_LINE.warnings, DEFAULT_ACTIVITY_LINE_WARNINGS);
+}
+
+function validateToggleObject<T extends string>(value: unknown, fallback: Record<T, boolean>, order: readonly T[]): Record<T, boolean> {
+  const result = { ...fallback };
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return result;
+  }
+
+  const raw = value as Record<string, unknown>;
+  for (const key of order) {
+    if (typeof raw[key] === 'boolean') {
+      result[key] = raw[key];
+    }
+  }
+
+  return result;
+}
+
+function validateRatio(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1
+    ? value
+    : fallback;
 }
 
 function validateColorName(value: unknown): value is HudColorName {
@@ -529,6 +612,22 @@ export function mergeConfig(userConfig: Partial<HudConfig>): HudConfig {
 
   const rows = validateRows((migrated as Record<string, unknown>).rows);
   const rowOverflow = validateRowOverflow((migrated as Record<string, unknown>).rowOverflow);
+  const activityLineInput = (migrated as Record<string, unknown>).activityLine as Record<string, unknown> | undefined;
+  const displayInput = migrated.display as Record<string, unknown> | undefined;
+  const rawActivityMode = activityLineInput?.mode ?? displayInput?.activityMode;
+  const rawToolNameFormat = activityLineInput?.toolNameFormat ?? displayInput?.toolNameFormat;
+  const activityLine: ActivityLineConfig = {
+    mode: validateActivityMode(rawActivityMode) ? rawActivityMode : DEFAULT_CONFIG.activityLine.mode,
+    maxWidthRatio: validateRatio(
+      activityLineInput?.maxWidthRatio ?? displayInput?.activityMaxWidthRatio,
+      DEFAULT_CONFIG.activityLine.maxWidthRatio,
+    ),
+    toolNameFormat: validateToolNameFormat(rawToolNameFormat)
+      ? rawToolNameFormat
+      : DEFAULT_CONFIG.activityLine.toolNameFormat,
+    items: validateActivityItems(activityLineInput?.items),
+    warnings: validateActivityWarnings(activityLineInput?.warnings),
+  };
 
   const showSeparators = typeof migrated.showSeparators === 'boolean'
     ? migrated.showSeparators
@@ -732,7 +831,7 @@ export function mergeConfig(userConfig: Partial<HudConfig>): HudConfig {
     usageBands: validateColorBands(migrated.colors?.usageBands),
   };
 
-  return { language, rows, rowOverflow, showSeparators, pathLevels, maxWidth, forceMaxWidth, elementOrder, gitStatus, display, colors };
+  return { language, rows, rowOverflow, activityLine, showSeparators, pathLevels, maxWidth, forceMaxWidth, elementOrder, gitStatus, display, colors };
 }
 
 export async function loadConfig(): Promise<HudConfig> {

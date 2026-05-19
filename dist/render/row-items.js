@@ -1,9 +1,10 @@
 import { custom as customColor } from './colors.js';
-import { renderAgentsLine } from './agents-line.js';
+import { renderActivityLine } from './activity-line.js';
+import { renderAgentsPart } from './agents-line.js';
 import { renderAddedDirsLine, renderAddedDirsPart, renderContextBarPart, renderContextValuePart, renderEnvironmentLine, renderGitPart, renderMemoryLine, renderModelPart, renderProjectPart, renderPromptCacheLine, renderSessionTimeLine, renderSessionTokensLine, renderUsageLine, } from './lines/index.js';
 import { renderTodosLine } from './todos-line.js';
 import { renderToolsLine } from './tools-line.js';
-export function renderRowItem(ctx, item) {
+export function renderRowItem(ctx, item, maxWidth) {
     switch (item) {
         case 'model':
             return renderModelPart(ctx);
@@ -32,9 +33,11 @@ export function renderRowItem(ctx, item) {
         case 'tools':
             return ctx.config.display.showTools === false ? null : renderToolsLine(ctx);
         case 'agents':
-            return ctx.config.display.showAgents === false ? null : renderAgentsLine(ctx);
+            return ctx.config.display.showAgents === false ? null : renderAgentsPart(ctx);
         case 'todos':
             return ctx.config.display.showTodos === false ? null : renderTodosLine(ctx);
+        case 'activity':
+            return renderActivityLine(ctx, maxWidth);
         case 'sessionTime':
             return renderSessionTimeLine(ctx);
         case 'customLine':

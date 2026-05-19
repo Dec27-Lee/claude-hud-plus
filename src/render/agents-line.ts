@@ -5,6 +5,14 @@ const MAX_RECENT_COMPLETED = 2;
 const MAX_AGENTS_SHOWN = 3;
 
 export function renderAgentsLine(ctx: RenderContext): string | null {
+  return renderAgents(ctx, '\n');
+}
+
+export function renderAgentsPart(ctx: RenderContext): string | null {
+  return renderAgents(ctx, ' | ');
+}
+
+function renderAgents(ctx: RenderContext, separator: string): string | null {
   const { agents } = ctx.transcript;
   const colors = ctx.config?.colors;
 
@@ -26,11 +34,7 @@ export function renderAgentsLine(ctx: RenderContext): string | null {
     return null;
   }
 
-  const lines: string[] = [];
-  for (const agent of toShow) {
-    lines.push(formatAgent(agent, colors));
-  }
-  return lines.join('\n');
+  return toShow.map(agent => formatAgent(agent, colors)).join(separator);
 }
 
 function getStatusIcon(

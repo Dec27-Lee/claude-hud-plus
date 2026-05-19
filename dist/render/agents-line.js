@@ -2,6 +2,12 @@ import { yellow, green, magenta, label } from './colors.js';
 const MAX_RECENT_COMPLETED = 2;
 const MAX_AGENTS_SHOWN = 3;
 export function renderAgentsLine(ctx) {
+    return renderAgents(ctx, '\n');
+}
+export function renderAgentsPart(ctx) {
+    return renderAgents(ctx, ' | ');
+}
+function renderAgents(ctx, separator) {
     const { agents } = ctx.transcript;
     const colors = ctx.config?.colors;
     const runningAgents = agents.filter((a) => a.status === 'running');
@@ -20,11 +26,7 @@ export function renderAgentsLine(ctx) {
     if (toShow.length === 0) {
         return null;
     }
-    const lines = [];
-    for (const agent of toShow) {
-        lines.push(formatAgent(agent, colors));
-    }
-    return lines.join('\n');
+    return toShow.map(agent => formatAgent(agent, colors)).join(separator);
 }
 function getStatusIcon(status) {
     switch (status) {

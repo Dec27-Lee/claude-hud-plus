@@ -389,10 +389,11 @@ function renderExpanded(ctx, terminalWidth = null) {
     }
     return lines;
 }
-function renderRows(ctx) {
+function renderRows(ctx, terminalWidth) {
+    const maxWidth = terminalWidth === UNKNOWN_TERMINAL_WIDTH ? null : terminalWidth;
     return ctx.config.rows
         .map(row => row
-        .map(item => renderRowItem(ctx, item))
+        .map(item => renderRowItem(ctx, item, maxWidth))
         .filter((part) => typeof part === 'string' && part.length > 0)
         .join(' '))
         .filter(line => line.length > 0);
@@ -441,7 +442,7 @@ export function render(ctx) {
         ? configuredMaxWidth
         : (detectedWidth ?? configuredMaxWidth ?? UNKNOWN_TERMINAL_WIDTH);
     const hasRows = Array.isArray(ctx.config.rows);
-    const lines = hasRows ? renderRows(ctx) : renderLegacyLines(ctx, terminalWidth);
+    const lines = hasRows ? renderRows(ctx, terminalWidth) : renderLegacyLines(ctx, terminalWidth);
     const physicalLines = lines.flatMap(line => line.split('\n'));
     const wrapWidth = terminalWidth !== UNKNOWN_TERMINAL_WIDTH ? (terminalWidth ?? 0) : 0;
     const rowOverflow = ctx.config.rowOverflow ?? 'wrap';

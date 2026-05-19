@@ -470,6 +470,7 @@ test('mergeConfig accepts valid rows and filters invalid entries', () => {
       [],
       'usage',
       ['sessionTokens'],
+      ['activity'],
     ],
   });
 
@@ -477,7 +478,52 @@ test('mergeConfig accepts valid rows and filters invalid entries', () => {
     ['model', 'contextBar', 'contextValue'],
     ['project', 'git'],
     ['sessionTokens'],
+    ['activity'],
   ]);
+});
+
+test('mergeConfig reads legacy activity display options', () => {
+  const config = mergeConfig({
+    display: {
+      activityMode: 'details',
+      activityMaxWidthRatio: 0.8,
+      toolNameFormat: 'full',
+    },
+  });
+
+  assert.equal(config.activityLine.mode, 'details');
+  assert.equal(config.activityLine.maxWidthRatio, 0.8);
+  assert.equal(config.activityLine.toolNameFormat, 'full');
+});
+
+test('mergeConfig validates activity options', () => {
+  const config = mergeConfig({
+    activityLine: {
+      mode: 'summary',
+      maxWidthRatio: 0.75,
+      toolNameFormat: 'full',
+      items: { agents: false, tools: true, sessionTime: true, unknown: true },
+      warnings: { usage: false, memory: true, promptCache: false, banana: true },
+    },
+  });
+
+  assert.equal(config.activityLine.mode, 'summary');
+  assert.equal(config.activityLine.maxWidthRatio, 0.75);
+  assert.equal(config.activityLine.toolNameFormat, 'full');
+  assert.deepEqual(config.activityLine.items, { todos: true, agents: false, tools: true, sessionTime: true });
+  assert.deepEqual(config.activityLine.warnings, { usage: false, memory: true, environment: true, promptCache: false });
+
+  const fallback = mergeConfig({
+    activityLine: {
+      mode: 'verbose',
+      maxWidthRatio: 2,
+      toolNameFormat: 'tiny',
+      items: ['tools'],
+      warnings: ['usage'],
+    },
+  });
+
+  assert.deepEqual(fallback.activityLine, DEFAULT_CONFIG.activityLine);
 });
 
 test('mergeConfig falls back to default rows when rows is empty or invalid', () => {
