@@ -57,7 +57,7 @@ export function renderModelPart(ctx) {
         return modelColor(`[${t('status.ccrModelRouting')}]`, colors);
     }
     if (routerStatus.kind === 'missing-session-state') {
-        return warningColor(`[${t('status.ccrModelHookMissing')}]`, colors);
+        return warningColor(`[${t('status.ccrModelMissing')}]`, colors);
     }
     const model = formatModelName(routerStatus.kind === 'ready' ? routerStatus.info.model : getModelName(ctx.stdin), display?.modelFormat, display?.modelOverride);
     const providerLabel = routerStatus.kind === 'ready' ? null : getProviderLabel(ctx.stdin);

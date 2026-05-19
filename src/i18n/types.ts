@@ -20,7 +20,7 @@ export type MessageKey =
   | "status.allTodosComplete"
   | "status.expired"
   | "status.ccrModelRouting"
-  | "status.ccrModelHookMissing"
+  | "status.ccrModelMissing"
   // Format
   | "format.resets"
   | "format.resetsIn"

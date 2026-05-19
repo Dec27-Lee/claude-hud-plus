@@ -4,7 +4,6 @@ import * as path from 'node:path';
 import type { StdinData } from '../types.js';
 
 const CACHE_TTL_MS = 1500;
-const DEFAULT_STATE_MAX_AGE_MS = 120000;
 
 type RouterModelCacheEntry = {
   value: RouterModelInfo | null;
@@ -65,15 +64,6 @@ function readRouterModelState(statePath: string, now: number, source: RouterMode
 
   try {
     const stat = fs.statSync(statePath);
-    if (now - stat.mtimeMs > getStateMaxAgeMs()) {
-      routerModelCache = {
-        value: null,
-        expiresAt: now + CACHE_TTL_MS,
-        statePath,
-        stateMtimeMs: stat.mtimeMs,
-      };
-      return null;
-    }
 
     if (
       routerModelCache &&
@@ -314,11 +304,6 @@ function isLocalInterfaceHost(host: string): boolean {
 
 function isWildcardHost(host: string): boolean {
   return host === '0.0.0.0' || host === '::' || host === '';
-}
-
-function getStateMaxAgeMs(): number {
-  const value = Number.parseInt(process.env.CLAUDE_HUD_ROUTER_MODEL_MAX_AGE_MS ?? '', 10);
-  return Number.isFinite(value) && value >= 0 ? value : DEFAULT_STATE_MAX_AGE_MS;
 }
 
 function readString(value: unknown): string | null {

@@ -2,7 +2,6 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 const CACHE_TTL_MS = 1500;
-const DEFAULT_STATE_MAX_AGE_MS = 120000;
 let routerModelCache = null;
 let transcriptSessionCache = null;
 export function getRouterModelInfo(stdin) {
@@ -31,15 +30,6 @@ function readRouterModelState(statePath, now, source) {
     }
     try {
         const stat = fs.statSync(statePath);
-        if (now - stat.mtimeMs > getStateMaxAgeMs()) {
-            routerModelCache = {
-                value: null,
-                expiresAt: now + CACHE_TTL_MS,
-                statePath,
-                stateMtimeMs: stat.mtimeMs,
-            };
-            return null;
-        }
         if (routerModelCache &&
             routerModelCache.statePath === statePath &&
             routerModelCache.stateMtimeMs === stat.mtimeMs) {
@@ -248,10 +238,6 @@ function isLocalInterfaceHost(host) {
 }
 function isWildcardHost(host) {
     return host === '0.0.0.0' || host === '::' || host === '';
-}
-function getStateMaxAgeMs() {
-    const value = Number.parseInt(process.env.CLAUDE_HUD_ROUTER_MODEL_MAX_AGE_MS ?? '', 10);
-    return Number.isFinite(value) && value >= 0 ? value : DEFAULT_STATE_MAX_AGE_MS;
 }
 function readString(value) {
     return typeof value === 'string' && value.trim() ? value.trim() : null;

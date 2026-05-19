@@ -172,7 +172,6 @@ function snapshotRouterEnv() {
   return {
     HOME: process.env.HOME,
     USERPROFILE: process.env.USERPROFILE,
-    CLAUDE_HUD_ROUTER_MODEL_MAX_AGE_MS: process.env.CLAUDE_HUD_ROUTER_MODEL_MAX_AGE_MS,
     ANTHROPIC_BASE_URL: process.env.ANTHROPIC_BASE_URL,
     ANTHROPIC_API_BASE_URL: process.env.ANTHROPIC_API_BASE_URL,
   };

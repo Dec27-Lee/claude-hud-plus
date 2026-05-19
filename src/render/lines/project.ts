@@ -63,7 +63,7 @@ export function renderModelPart(ctx: RenderContext): string | null {
     return modelColor(`[${t('status.ccrModelRouting')}]`, colors);
   }
   if (routerStatus.kind === 'missing-session-state') {
-    return warningColor(`[${t('status.ccrModelHookMissing')}]`, colors);
+    return warningColor(`[${t('status.ccrModelMissing')}]`, colors);
   }
 
   const model = formatModelName(

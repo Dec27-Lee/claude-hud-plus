@@ -206,7 +206,7 @@ test('render model item shows routing placeholder before first CCR request', asy
   }
 });
 
-test('render model item shows localized setup hint after repeated CCR activity without session state', async () => {
+test('render model item shows model missing after repeated CCR activity without session state', async () => {
   const env = snapshotRouterEnv();
   const { root, transcriptPath } = await createCcrHome({ userTurns: 2 });
 
@@ -222,7 +222,7 @@ test('render model item shows localized setup hint after repeated CCR activity w
     ctx.stdin.context_window = { current_usage: { input_tokens: 42 } };
 
     assert.deepEqual(captureRenderLines(ctx), [
-      '[CCR真实模型未启用：运行 /claude-hud-plus:setup]',
+      '[model missing...]',
     ]);
   } finally {
     setLanguage('en');

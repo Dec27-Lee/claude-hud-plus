@@ -81,7 +81,7 @@ test('router model resolver accepts wildcard CCR host for loopback base URL with
   }
 });
 
-test('router model resolver ignores stale session state', () => {
+test('router model resolver keeps stale session state for idle sessions', () => {
   const env = snapshotEnv();
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-hud-router-'));
   const sessionId = '55555555-5555-4555-8555-555555555555';
@@ -98,9 +98,13 @@ test('router model resolver ignores stale session state', () => {
     const old = new Date(Date.now() - 10_000);
     fs.utimesSync(statePath, old, old);
     process.env.ANTHROPIC_BASE_URL = 'http://127.0.0.1:3456';
-    process.env.CLAUDE_HUD_ROUTER_MODEL_MAX_AGE_MS = '1';
 
-    assert.equal(getRouterModelInfo({ transcript_path: transcriptPath }), null);
+    assert.deepEqual(getRouterModelInfo({ transcript_path: transcriptPath }), {
+      model: 'stale-model',
+      provider: null,
+      requestedModel: null,
+      source: 'session',
+    });
   } finally {
     restoreEnv(env);
     fs.rmSync(root, { recursive: true, force: true });
@@ -210,7 +214,6 @@ function snapshotEnv() {
   return {
     HOME: process.env.HOME,
     USERPROFILE: process.env.USERPROFILE,
-    CLAUDE_HUD_ROUTER_MODEL_MAX_AGE_MS: process.env.CLAUDE_HUD_ROUTER_MODEL_MAX_AGE_MS,
     ANTHROPIC_BASE_URL: process.env.ANTHROPIC_BASE_URL,
     ANTHROPIC_API_BASE_URL: process.env.ANTHROPIC_API_BASE_URL,
   };

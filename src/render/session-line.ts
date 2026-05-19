@@ -57,7 +57,7 @@ export function renderSessionLine(ctx: RenderContext): string {
   let modelDisplay = routerStatus.kind === 'pending-session-state'
     ? t('status.ccrModelRouting')
     : routerStatus.kind === 'missing-session-state'
-      ? t('status.ccrModelHookMissing')
+      ? t('status.ccrModelMissing')
       : (modelQualifier ? `${model} | ${modelQualifier}` : model);
   if (routerStatus.kind !== 'pending-session-state' && routerStatus.kind !== 'missing-session-state' && ctx.effortLevel && ctx.effortSymbol) {
     modelDisplay += ` ${ctx.effortSymbol} ${ctx.effortLevel}`;
