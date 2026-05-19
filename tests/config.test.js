@@ -462,6 +462,11 @@ test('mergeConfig defaults rows to the Plus four-line layout', () => {
   assert.deepEqual(config.rows, DEFAULT_ROWS);
 });
 
+test('mergeConfig defaults prompt cache activity warning to off', () => {
+  const config = mergeConfig({});
+  assert.equal(config.activityLine.warnings.promptCache, false);
+});
+
 test('mergeConfig accepts valid rows and filters invalid entries', () => {
   const config = mergeConfig({
     rows: [

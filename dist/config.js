@@ -40,7 +40,7 @@ const DEFAULT_ACTIVITY_LINE = {
         usage: true,
         memory: true,
         environment: true,
-        promptCache: true,
+        promptCache: false,
     },
 };
 const KNOWN_ELEMENTS = new Set(DEFAULT_ELEMENT_ORDER);

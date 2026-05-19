@@ -334,7 +334,7 @@ Example fallback snapshot:
       "usage": true,
       "memory": true,
       "environment": true,
-      "promptCache": true
+      "promptCache": false
     }
   },
   "pathLevels": 2,

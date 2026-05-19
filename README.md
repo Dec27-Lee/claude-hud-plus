@@ -327,7 +327,7 @@ ClaudeHUD 优先使用官方状态栏 stdin 负载中的使用率数据。如果
       "usage": true,
       "memory": true,
       "environment": true,
-      "promptCache": true
+      "promptCache": false
     }
   },
   "pathLevels": 2,

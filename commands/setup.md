@@ -349,7 +349,7 @@ ANTHROPIC_DEFAULT_*_MODEL
       "usage": true,
       "memory": true,
       "environment": true,
-      "promptCache": true
+      "promptCache": false
     }
   },
   "colors": {
