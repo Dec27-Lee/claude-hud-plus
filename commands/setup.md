@@ -410,7 +410,7 @@ node "{PLUGIN_VERSION_DIR}/scripts/patch-ccr-session-model.cjs" --dry-run --json
 
 ### 7.1 磁盘 patch 状态
 
-如果 dry-run 显示 `targets.ccr.distPatched` 为 `false`，或者 diagnostics 显示 patch 缺失/过旧/结构异常，询问用户：
+如果 dry-run 显示 `targets.ccr.distPatched` 为 `false`，或者诊断信息显示 patch 缺失、过旧或结构异常，询问用户：
 
 - header: `CCR 模型`
 - question: `检测到你正在使用 CCR，但真实路由模型 hook 尚未启用或需要更新。是否现在启用？这会备份并修补 CCR 的 dist/cli.js，使其写入当前会话 ccr-model.json。`

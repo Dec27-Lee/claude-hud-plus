@@ -151,6 +151,8 @@ To manage configuration, preview the HUD, inspect diagnostics, and view backups 
 
 The page listens only on `127.0.0.1` and uses a one-time token. Writes show a diff and create a backup before saving.
 
+The local console includes a drag-and-drop layout editor, real HUD preview, component inspector, raw JSON modal, backups, guided diagnostics, manual, and changelog. Component cards show both the readable label and the original component key used in `rows`.
+
 The guided flow handles row layout, language, and common display toggles. Advanced overrides such as
 custom colors and thresholds can also be edited in the local configuration console; direct config-file edits remain supported:
 
