@@ -79,8 +79,7 @@ export function renderProjectPart(ctx) {
     const segments = ctx.stdin.cwd.split(/[/\\]/).filter(Boolean);
     const pathLevels = ctx.config?.pathLevels ?? 1;
     const projectPath = sanitizeDisplayText(segments.length > 0 ? segments.slice(-pathLevels).join('/') : '/');
-    const coloredProject = projectColor(projectPath, ctx.config?.colors);
-    return safeHyperlink(getFileHref(ctx.stdin.cwd), coloredProject);
+    return projectColor(projectPath, ctx.config?.colors);
 }
 export function renderAddedDirsPart(ctx) {
     const display = ctx.config?.display;

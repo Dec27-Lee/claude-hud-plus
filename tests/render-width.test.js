@@ -381,7 +381,7 @@ test('render ignores BEL-terminated OSC 8 hyperlink sequences when measuring lin
   assert.ok(displayWidth(lines[0]) <= 47, 'visible width should respect terminal width');
 });
 
-test('render closes OSC 8 project hyperlink when truncating a row', () => {
+test('render project item does not emit an OSC 8 file hyperlink', () => {
   const ctx = baseContext();
   ctx.config.rows = [['project']];
   ctx.config.rowOverflow = 'truncate';
@@ -393,8 +393,8 @@ test('render closes OSC 8 project hyperlink when truncating a row', () => {
 
   const [line] = renderToLines(ctx, { width: 18 });
 
-  assert.ok(line.includes('\x1b]8;;file:'), 'project name should still be a file hyperlink');
-  assert.equal(osc8State(line), 0, `truncated line should not leave an open OSC 8 hyperlink: ${JSON.stringify(line)}`);
+  assert.ok(!line.includes('\x1b]8;;file:'), 'project name should not create terminal hover tooltip links');
+  assert.equal(osc8State(line), 0, `project line should not leave an open OSC 8 hyperlink: ${JSON.stringify(line)}`);
   assert.ok(stripAnsi(line).includes('...'), 'row should be truncated');
 });
 
