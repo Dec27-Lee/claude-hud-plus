@@ -8,6 +8,7 @@ import { getStatusLineState, planStatusLineCommand, saveStatusLineCommand } from
 import { diagnoseCcr, getCcrStatus } from '../services/ccr-service.js';
 import { commandDiff, listCommands, readCommand, restoreDefaultCommand, saveCommand } from '../services/command-service.js';
 import { runMaintenanceChecks } from '../services/maintenance-service.js';
+import { getDiagnosticsReport } from '../services/diagnostic-service.js';
 import { ACTIVITY_FIELD_REGISTRY, COLOR_FIELD_REGISTRY, COMMAND_REGISTRY, CONFIG_FIELD_REGISTRY, DISPLAY_FIELD_REGISTRY, GIT_FIELD_REGISTRY, ROW_ITEM_REGISTRY } from '../schema/index.js';
 import type { CommandName } from '../schema/command-items.js';
 import { isAuthorized } from '../security/local-auth.js';
@@ -81,6 +82,11 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, url: 
         ccr: getCcrStatus(),
         maintenance: runMaintenanceChecks(),
       });
+      return true;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/diagnostics') {
+      sendJson(res, 200, getDiagnosticsReport());
       return true;
     }
 

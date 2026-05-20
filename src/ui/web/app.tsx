@@ -1,3 +1,4 @@
+import MarkdownIt from 'markdown-it';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 
 type JsonObject = Record<string, unknown>;
@@ -33,6 +34,42 @@ type Page = {
   description: string;
 };
 
+type DocumentKey = 'manual' | 'changelog';
+
+type SearchResult = {
+  kind: string;
+  title: string;
+  detail: string;
+  pageId: string;
+  targetId?: string;
+};
+
+type DiagnosticStatus = 'ok' | 'warning' | 'error' | 'info';
+type DiagnosticScenarioId = 'not-visible' | 'not-updated' | 'preview-differs' | 'model-name' | 'width' | 'ccr';
+
+type DiagnosticCheck = {
+  id: string;
+  category: string;
+  scenarios: DiagnosticScenarioId[];
+  status: DiagnosticStatus;
+  title: string;
+  summary: string;
+  details: string[];
+  suggestion?: string;
+  action?: { label: string; type: string; confirmRequired?: boolean };
+};
+
+type DiagnosticsReport = {
+  overall: {
+    status: DiagnosticStatus;
+    summary: string;
+    counts: Record<DiagnosticStatus, number>;
+  };
+  scenarios: Array<{ id: DiagnosticScenarioId; title: string; description: string }>;
+  checks: DiagnosticCheck[];
+  raw: Record<string, unknown>;
+};
+
 type InspectorConditionalPaths = {
   enabledPath: string;
   paths: string[];
@@ -40,7 +77,7 @@ type InspectorConditionalPaths = {
 
 type InspectorSection = {
   title: string;
-  description: string;
+  description?: string;
   paths: string[];
   conditionalPaths?: InspectorConditionalPaths[];
   visibleWhenAny?: string[];
@@ -331,12 +368,79 @@ function sectionsForItem(item: string, fields: FieldSchema[], draft: JsonObject,
   ].filter(section => section.fields.length > 0);
 }
 
+function textMatches(query: string, values: Array<string | undefined>): boolean {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return false;
+  return values.some(value => value?.toLowerCase().includes(normalized));
+}
+
+function excerptFor(content: string, query: string): string {
+  const normalized = query.trim().toLowerCase();
+  const index = content.toLowerCase().indexOf(normalized);
+  if (index < 0) return content.split('\n').find(line => line.trim())?.trim().slice(0, 120) ?? '';
+  const start = Math.max(0, index - 48);
+  const end = Math.min(content.length, index + normalized.length + 72);
+  return `${start > 0 ? '…' : ''}${content.slice(start, end).replace(/\s+/g, ' ').trim()}${end < content.length ? '…' : ''}`;
+}
+
+function nearestHeadingIdForQuery(content: string, query: string): string | undefined {
+  const normalized = query.trim().toLowerCase();
+  let lastHeading: MarkdownHeading | undefined;
+  for (const [index, line] of content.replace(/\r\n/g, '\n').split('\n').entries()) {
+    const headingMatch = /^(#{1,4})\s+(.+)$/.exec(line);
+    if (headingMatch) {
+      const text = headingMatch[2].replace(/[`*_~\[\]]/g, '').trim();
+      lastHeading = { level: headingMatch[1].length, text, id: slugify(text, index) };
+    }
+    if (line.toLowerCase().includes(normalized)) {
+      return lastHeading?.id;
+    }
+  }
+  return undefined;
+}
+
+function searchDocument(content: string, query: string, pageId: DocumentKey, kind: string, documentTitle: string): SearchResult[] {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized || !content) return [];
+  const lines = content.replace(/\r\n/g, '\n').split('\n');
+  const results: SearchResult[] = [];
+  let currentHeading: MarkdownHeading | undefined;
+  for (const [index, line] of lines.entries()) {
+    const headingMatch = /^(#{1,4})\s+(.+)$/.exec(line);
+    if (headingMatch) {
+      const text = headingMatch[2].replace(/[`*_~\[\]]/g, '').trim();
+      currentHeading = { level: headingMatch[1].length, text, id: slugify(text, index) };
+    }
+    if (!line.toLowerCase().includes(normalized)) continue;
+    const title = currentHeading ? `${documentTitle} / ${currentHeading.text}` : documentTitle;
+    results.push({
+      kind,
+      title,
+      detail: excerptFor(line, query) || line.trim(),
+      pageId,
+      targetId: currentHeading?.id,
+    });
+    if (results.length >= 6) break;
+  }
+  return results;
+}
+
+function buildSearchResults(query: string, documents: Record<DocumentKey, string>): SearchResult[] {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+  return [
+    ...searchDocument(documents.manual, trimmed, 'manual', '手册', '使用手册'),
+    ...searchDocument(documents.changelog, trimmed, 'changelog', '日志', '更新日志'),
+  ].slice(0, 10);
+}
+
 export function App() {
   const token = useMemo(tokenFromUrl, []);
   const [active, setActive] = useState('builder');
   const [fields, setFields] = useState<FieldSchema[]>([]);
   const [rowItems, setRowItems] = useState<Record<string, RowItemMeta>>({});
   const [overview, setOverview] = useState<JsonObject | null>(null);
+  const [diagnostics, setDiagnostics] = useState<DiagnosticsReport | null>(null);
   const [draft, setDraft] = useState<JsonObject>({});
   const [effectiveConfig, setEffectiveConfig] = useState<JsonObject>({});
   const [jsonText, setJsonText] = useState('{}');
@@ -345,6 +449,10 @@ export function App() {
   const [message, setMessage] = useState('正在加载...');
   const [error, setError] = useState('');
   const [selection, setSelection] = useState<SelectionState>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [pendingSearchResult, setPendingSearchResult] = useState<SearchResult | null>(null);
+  const [documents, setDocuments] = useState<Record<DocumentKey, string>>({ manual: '', changelog: '' });
+  const searchResults = useMemo(() => buildSearchResults(searchQuery, documents), [searchQuery, documents]);
 
   async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
@@ -359,19 +467,24 @@ export function App() {
 
   async function reload() {
     setError('');
-    const [overviewData, fieldsData, rowData, rawData, effectiveData] = await Promise.all([
+    const [overviewData, diagnosticsData, fieldsData, rowData, rawData, effectiveData, manualData, changelogData] = await Promise.all([
       api<JsonObject>('/api/overview'),
+      api<DiagnosticsReport>('/api/diagnostics'),
       api<FieldSchema[]>('/api/registry/fields'),
       api<Record<string, RowItemMeta>>('/api/registry/row-items'),
       api<{ rawObject: JsonObject | null; parseError: string | null }>('/api/config/raw'),
       api<{ config: JsonObject }>('/api/config/effective'),
+      api<{ content: string }>('/api/docs/readme'),
+      api<{ content: string }>('/api/docs/changelog'),
     ]);
     const loadedDraft = rawData.rawObject && Object.keys(rawData.rawObject).length > 0 ? rawData.rawObject : effectiveData.config;
     const nextDraft = normalizeRowPresence(loadedDraft);
     setOverview(overviewData);
+    setDiagnostics(diagnosticsData);
     setFields(fieldsData);
     setRowItems(rowData);
     setEffectiveConfig(effectiveData.config);
+    setDocuments({ manual: manualData.content, changelog: changelogData.content });
     setDraft(nextDraft);
     setJsonText(JSON.stringify(nextDraft, null, 2));
     setSelection(null);
@@ -422,6 +535,12 @@ export function App() {
       }
     }
     updateDraft(setPath(draft, field.configPath, nextValue));
+  }
+
+  function openSearchResult(result: SearchResult) {
+    setPendingSearchResult(result);
+    setActive(result.pageId);
+    setSearchQuery('');
   }
 
   function applyJsonDraft() {
@@ -497,6 +616,26 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (!pendingSearchResult) return;
+    if (active !== pendingSearchResult.pageId) return;
+    const result = pendingSearchResult;
+    const timer = window.setTimeout(() => {
+      const main = document.querySelector('.main');
+      if (result.targetId) {
+        const target = document.getElementById(result.targetId);
+        if (target instanceof HTMLElement && main instanceof HTMLElement) {
+          const targetTop = target.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+          main.scrollTo({ top: Math.max(0, targetTop - 16), behavior: 'smooth' });
+        }
+      } else if (main instanceof HTMLElement) {
+        main.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      setPendingSearchResult(null);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [active, pendingSearchResult]);
+
+  useEffect(() => {
     if (active !== 'builder') return;
     const target = document.querySelector('.preview-hero');
     if (!(target instanceof HTMLElement)) return;
@@ -525,15 +664,20 @@ export function App() {
             <span class="brand-mark">HUD+</span>
             <div>
               <h1>Claude HUD Plus</h1>
-              <p>Local Config Console</p>
+              <p>本地配置控制台</p>
             </div>
           </div>
+          <GlobalSearch
+            query={searchQuery}
+            results={searchResults}
+            setQuery={setSearchQuery}
+            openResult={openSearchResult}
+          />
           <div class="nav topnav">
             {pages.map(page => <button class={active === page.id ? 'active' : ''} onClick={() => setActive(page.id)}>{page.title}</button>)}
           </div>
           <div class="actions">
-            {active === 'builder' && <button class="ghost" onClick={() => { setJsonText(JSON.stringify(draft, null, 2)); setJsonModalOpen(true); }}>查看 JSON</button>}
-            <button class="ghost" onClick={() => reload()}>重新加载</button>
+            <button class="ghost" onClick={() => { setJsonText(JSON.stringify(draft, null, 2)); setJsonModalOpen(true); }}>查看 JSON</button>
           </div>
         </div>
         {error && <div class="status error">{error}</div>}
@@ -555,10 +699,10 @@ export function App() {
           refreshPreview={() => refreshPreview()}
           save={save}
         />}
-        {active === 'diagnostics' && <DiagnosticsPage overview={overview} />}
-        {active === 'manual' && <DocumentPage api={api} endpoint="/api/docs/readme" />}
-        {active === 'changelog' && <DocumentPage api={api} endpoint="/api/docs/changelog" />}
-        {active === 'backups' && <RemoteList api={api} endpoint="/api/backups" />}
+        {active === 'diagnostics' && <DiagnosticsPage report={diagnostics} openJson={() => { setJsonText(JSON.stringify(draft, null, 2)); setJsonModalOpen(true); }} />}
+        {active === 'manual' && <DocumentPage title="使用手册" content={documents.manual} />}
+        {active === 'changelog' && <DocumentPage title="更新日志" content={documents.changelog} />}
+        {active === 'backups' && <BackupsPage api={api} endpoint="/api/backups" />}
         {active === 'maintenance' && <Maintenance checks={(overview?.maintenance as unknown[]) ?? []} />}
       </main>
 
@@ -610,8 +754,8 @@ function BuilderPage(props: {
     <section class="preview-hero">
       <div class="preview-toolbar">
         <div>
-          <span class="eyebrow">Live Preview</span>
-          <h3>真实 HUD 输出预览</h3>
+          <span class="eyebrow">实时预览</span>
+          <h3>真实 HUD 输出</h3>
         </div>
         <button class="ghost" onClick={() => props.refreshPreview()}>刷新预览</button>
       </div>
@@ -622,7 +766,7 @@ function BuilderPage(props: {
 
     <div class="builder-grid">
       <section class="panel palette-panel">
-        <PanelHeader title="组件库" description="把组件拖到中间行布局里。" />
+        <PanelHeader title="组件库" />
         <div class="panel-scroll">
           {Object.entries(groupLabels).map(([group, label]) => {
             const items = Object.entries(props.rowItems).filter(([key, item]) => item.group === group && !usedItems.has(key));
@@ -649,7 +793,6 @@ function BuilderPage(props: {
         <div class="panel-header panel-header-actions">
           <div>
             <h3>行布局</h3>
-            <p>每一行就是 statusLine 的一行，拖拽排序后会写入 rows。</p>
           </div>
           <button class="primary save-in-canvas" onClick={() => props.save()}>保存配置</button>
         </div>
@@ -681,7 +824,6 @@ function BuilderPage(props: {
                     onClick={() => props.setSelection({ rowIndex, itemIndex, item })}
                   >
                     <span>{meta?.label ?? item}</span>
-                    <small>{item}</small>
                     <div class="chip-actions">
                       <button onClick={event => { event.stopPropagation(); props.moveItem(rowIndex, itemIndex, -1); }}>←</button>
                       <button onClick={event => { event.stopPropagation(); props.moveItem(rowIndex, itemIndex, 1); }}>→</button>
@@ -697,25 +839,20 @@ function BuilderPage(props: {
       </section>
 
       <section class="panel inspector-panel">
-        <PanelHeader title="组件详情" description="点击中间的组件后，在这里调整它的显示参数。" />
+        <PanelHeader title="组件详情" />
         <div class="panel-scroll">
           {!props.selection && <div class="empty-inspector">未选中组件。点击行布局中的组件查看详情。</div>}
           {props.selection && selectedMeta && <div>
             <div class="selected-title">
               <strong>{selectedMeta.label}</strong>
-              <span>{props.selection.item}</span>
-            </div>
-            <div class="meta-card">
-              <div><span>所属分组</span><strong>{groupLabels[selectedMeta.group] ?? selectedMeta.group}</strong></div>
-              <div><span>布局来源</span><strong>rows[{props.selection.rowIndex}][{props.selection.itemIndex}]</strong></div>
-              <div><span>预览类型</span><strong>{selectedMeta.previewKind}</strong></div>
+              <span>{groupLabels[selectedMeta.group] ?? selectedMeta.group}</span>
             </div>
             {selectedSections.length === 0
               ? <div class="empty-inspector">这个组件没有可视化参数，可通过原始 JSON 调整。</div>
               : <div class="inspector-sections">{selectedSections.map(section => <div class="inspector-section">
                 <div class="inspector-section-head">
                   <strong>{section.title}</strong>
-                  <p>{section.description}</p>
+                  {section.description && <p>{section.description}</p>}
                 </div>
                 <div class="inspector-fields">{section.fields.map(field => <FieldControl field={field} value={getFieldValue(props.draft, props.effectiveConfig, field.configPath)} updateField={props.updateField} />)}</div>
               </div>)}</div>}
@@ -726,8 +863,8 @@ function BuilderPage(props: {
   </div>;
 }
 
-function PanelHeader(props: { title: string; description: string }) {
-  return <div class="panel-header"><h3>{props.title}</h3><p>{props.description}</p></div>;
+function PanelHeader(props: { title: string; description?: string }) {
+  return <div class="panel-header"><h3>{props.title}</h3>{props.description && <p>{props.description}</p>}</div>;
 }
 
 function FieldControl(props: { field: FieldSchema; value: unknown; updateField: (field: FieldSchema, value: unknown) => void; compact?: boolean }) {
@@ -754,46 +891,336 @@ function FieldControl(props: { field: FieldSchema; value: unknown; updateField: 
   } else {
     control = <input class="input" type={field.ui === 'number' || field.ui === 'slider' ? 'number' : 'text'} value={String(value ?? '')} onInput={event => props.updateField(field, (event.currentTarget as HTMLInputElement).value)} />;
   }
-  return <div class={props.compact ? 'field compact' : 'field'}><label>{field.label}{field.advanced && <span class="badge">高级</span>}<small>{field.configPath}</small></label>{field.description && <p class="field-description">{field.description}</p>}{control}</div>;
+  return <div class={props.compact ? 'field compact' : 'field'}><label>{field.label}{field.advanced && <span class="badge">高级</span>}</label>{field.description && <p class="field-description">{field.description}</p>}{control}</div>;
 }
 
-function DiagnosticsPage(props: { overview: JsonObject | null }) {
-  return <div class="two-column">
-    <section class="panel"><PanelHeader title="statusLine" description="检测 settings.json 中的 statusLine 配置。" /><JsonBlock value={props.overview?.statusLine ?? {}} /></section>
-    <section class="panel"><PanelHeader title="CCR" description="只读诊断 CCR，不切换、不 kill。" /><JsonBlock value={props.overview?.ccr ?? {}} /></section>
-    <section class="panel"><PanelHeader title="配置状态" description="当前 raw config 和路径。" /><JsonBlock value={props.overview?.config ?? {}} /></section>
+const diagnosticLabels: Record<DiagnosticStatus, string> = {
+  ok: '正常',
+  warning: '注意',
+  error: '需处理',
+  info: '信息',
+};
+
+const diagnosticCategoryLabels: Record<string, string> = {
+  statusline: 'statusLine 链路',
+  config: '配置文件',
+  render: '渲染检查',
+  terminal: '终端宽度',
+  ccr: 'CCR / 模型',
+};
+
+function worstDiagnosticStatus(checks: DiagnosticCheck[]): DiagnosticStatus {
+  const order: DiagnosticStatus[] = ['ok', 'info', 'warning', 'error'];
+  return checks.reduce<DiagnosticStatus>((worst, check) => order.indexOf(check.status) > order.indexOf(worst) ? check.status : worst, 'ok');
+}
+
+function scenarioConclusion(checks: DiagnosticCheck[]): string {
+  const worst = worstDiagnosticStatus(checks);
+  if (worst === 'error') return '这个现象下存在明确阻塞项，建议先处理标记为“需处理”的步骤。';
+  if (worst === 'warning') return '没有发现明确阻塞，但存在可能导致体验异常的注意项。';
+  return '相关链路没有发现明显异常，可以结合实际现象继续查看高级信息。';
+}
+
+function DiagnosticsPage(props: { report: DiagnosticsReport | null; openJson: () => void }) {
+  const [scenario, setScenario] = useState<DiagnosticScenarioId | null>(null);
+  const [showAllChecks, setShowAllChecks] = useState(false);
+  const [showRaw, setShowRaw] = useState(false);
+  if (!props.report) return <section class="panel full-panel">正在加载诊断报告...</section>;
+
+  const realIssues = props.report.checks.filter(check => check.status === 'error' || check.status === 'warning');
+  const selectedScenario = scenario ? props.report.scenarios.find(item => item.id === scenario) ?? null : null;
+  const scenarioChecks = selectedScenario ? props.report.checks.filter(check => check.scenarios.includes(selectedScenario.id)) : [];
+  const scenarioWorst = worstDiagnosticStatus(scenarioChecks);
+  const allGrouped = props.report.checks.reduce<Record<string, DiagnosticCheck[]>>((result, check) => {
+    result[check.category] = [...(result[check.category] ?? []), check];
+    return result;
+  }, {});
+
+  return <div class="diagnostics-page">
+    <section class={`diagnostics-hero status-${props.report.overall.status}`}>
+      <div>
+        <span class="eyebrow">诊断概览</span>
+        <h2>{realIssues.length > 0 ? '发现可能影响 HUD 的问题' : '未发现明显阻塞问题'}</h2>
+        <p>{realIssues.length > 0 ? '优先处理下方实际检测到的异常。' : '没有检测到阻塞项；如仍有异常，可选择具体现象继续排查。'}</p>
+      </div>
+      <div class="diagnostic-scorecards">
+        {(['error', 'warning', 'ok', 'info'] as DiagnosticStatus[]).map(status => <div class={`score-card status-${status}`}>
+          <strong>{props.report!.overall.counts[status]}</strong>
+          <span>{diagnosticLabels[status]}</span>
+        </div>)}
+      </div>
+    </section>
+
+    {!selectedScenario && <>
+      <section class="panel detected-issues-panel">
+        <div class="scenario-heading">
+          <span class="eyebrow">实际发现</span>
+          <h3>当前检测结果</h3>
+        </div>
+        {realIssues.length === 0
+          ? <div class="empty-diagnostics-state">
+            <strong>当前没有发现需要立即处理的问题。</strong>
+            <span>如果你仍然看到异常，请选择下方最接近的现象继续排查。</span>
+          </div>
+          : <div class="diagnostic-checks important-checks">{realIssues.map(check => <DiagnosticCheckCard check={check} openJson={props.openJson} />)}</div>}
+      </section>
+
+      <section class="scenario-section">
+        <div class="scenario-heading">
+          <span class="eyebrow">排查入口</span>
+          <h3>你现在遇到的现象是什么？</h3>
+        </div>
+        <div class="scenario-panel issue-entry-panel">
+          {props.report.scenarios.map(item => <button onClick={() => setScenario(item.id)}>
+            <small>我要排查</small>
+            <strong>{item.title}</strong>
+            <span>{item.description}</span>
+          </button>)}
+        </div>
+      </section>
+    </>}
+
+    {selectedScenario && <section class="panel guided-diagnostic">
+      <div class="guided-head">
+        <button class="text-button" onClick={() => setScenario(null)}>← 返回诊断首页</button>
+        <span class={`guided-status status-${scenarioWorst}`}>{diagnosticLabels[scenarioWorst]}</span>
+      </div>
+      <div class="scenario-heading">
+        <span class="eyebrow">分步排查</span>
+        <h3>{selectedScenario.title}</h3>
+      </div>
+      <div class={`scenario-conclusion status-${scenarioWorst}`}>{scenarioConclusion(scenarioChecks)}</div>
+      <section class="diagnostic-flow">
+        <span>Claude Code</span><b>→</b><span>settings.json</span><b>→</b><span>wrapper</span><b>→</b><span>config.json</span><b>→</b><span>render</span><b>→</b><span>terminal</span>
+      </section>
+      <div class="diagnostic-steps">
+        {scenarioChecks.map((check, index) => <article class={`diagnostic-step status-${check.status}`}>
+          <div class="step-index">{index + 1}</div>
+          <DiagnosticCheckCard check={check} openJson={props.openJson} />
+        </article>)}
+      </div>
+    </section>}
+
+    <section class="panel full-panel advanced-diagnostics">
+      <button class="text-button" onClick={() => setShowAllChecks(!showAllChecks)}>{showAllChecks ? '隐藏完整检查项' : '显示完整检查项'}</button>
+      {showAllChecks && <div class="diagnostic-groups">
+        {Object.entries(allGrouped).map(([category, checks]) => <section class="diagnostic-group-lite">
+          <PanelHeader title={diagnosticCategoryLabels[category] ?? category} />
+          <div class="diagnostic-checks">{checks.map(check => <DiagnosticCheckCard check={check} openJson={props.openJson} />)}</div>
+        </section>)}
+      </div>}
+      <button class="text-button" onClick={() => setShowRaw(!showRaw)}>{showRaw ? '隐藏原始诊断数据' : '显示原始诊断数据'}</button>
+      {showRaw && <JsonBlock value={props.report.raw} />}
+    </section>
   </div>;
+}
+
+function DiagnosticCheckCard(props: { check: DiagnosticCheck; openJson: () => void }) {
+  const { check } = props;
+  return <article class={`diagnostic-check status-${check.status}`}>
+    <div class="check-head">
+      <span>{diagnosticLabels[check.status]}</span>
+      <strong>{check.title}</strong>
+    </div>
+    <p>{check.summary}</p>
+    {check.details.length > 0 && <ul>{check.details.map(detail => <li>{detail}</li>)}</ul>}
+    {check.suggestion && <div class="check-suggestion">建议：{check.suggestion}</div>}
+    {check.action?.type === 'open-json' && <button class="ghost" onClick={() => props.openJson()}>{check.action.label}</button>}
+  </article>;
 }
 
 function JsonBlock(props: { value: unknown }) {
   return <pre class="json-block">{JSON.stringify(props.value, null, 2)}</pre>;
 }
 
-function DocumentPage(props: { api: <T>(path: string, init?: RequestInit) => Promise<T>; endpoint: string }) {
-  const [content, setContent] = useState('');
-  const [error, setError] = useState('');
-  useEffect(() => {
-    props.api<{ content: string }>(props.endpoint)
-      .then(result => setContent(result.content))
-      .catch(err => setError(err instanceof Error ? err.message : String(err)));
-  }, [props.endpoint]);
-  if (error) return <div class="status error">{error}</div>;
-  return <section class="panel full-panel document-panel"><pre class="markdown-block">{content || '正在加载文档...'}</pre></section>;
+function GlobalSearch(props: { query: string; results: SearchResult[]; setQuery: (query: string) => void; openResult: (result: SearchResult) => void }) {
+  const open = props.query.trim().length >= 2;
+  const openResult = (event: Event, result: SearchResult) => {
+    event.preventDefault();
+    props.openResult(result);
+  };
+  return <div class="global-search">
+    <span class="search-icon">⌕</span>
+    <input
+      value={props.query}
+      placeholder="搜索使用手册和更新日志"
+      onInput={event => props.setQuery((event.currentTarget as HTMLInputElement).value)}
+      onKeyDown={event => {
+        if (event.key === 'Escape') props.setQuery('');
+        if (event.key === 'Enter' && props.results[0]) props.openResult(props.results[0]);
+      }}
+    />
+    {open && <div class="search-popover">
+      {props.results.length === 0 && <div class="search-empty">没有匹配结果</div>}
+      {props.results.map(result => <button
+        type="button"
+        class="search-result"
+        onPointerDown={event => openResult(event, result)}
+      >
+        <span>{result.kind}</span>
+        <strong>{result.title}</strong>
+        <small>{result.detail}</small>
+      </button>)}
+    </div>}
+  </div>;
 }
 
-function RemoteList(props: { api: <T>(path: string, init?: RequestInit) => Promise<T>; endpoint: string }) {
-  const [items, setItems] = useState<unknown[]>([]);
+type MarkdownHeading = { level: number; text: string; id: string };
+
+function slugify(text: string, index: number): string {
+  return `${text.toLowerCase().replace(/[^a-z0-9一-龥]+/g, '-').replace(/^-|-$/g, '') || 'section'}-${index}`;
+}
+
+function extractMarkdownHeadings(content: string): MarkdownHeading[] {
+  return content.replace(/\r\n/g, '\n').split('\n').flatMap((line, index) => {
+    const match = /^(#{1,4})\s+(.+)$/.exec(line);
+    if (!match) return [];
+    const text = match[2].replace(/[`*_~\[\]]/g, '').trim();
+    return [{ level: match[1].length, text, id: slugify(text, index) }];
+  });
+}
+
+function createMarkdownRenderer(headings: MarkdownHeading[]): MarkdownIt {
+  const markdown = new MarkdownIt({ html: true, linkify: true, typographer: true, breaks: false });
+  let headingIndex = 0;
+  const defaultHeadingOpen = markdown.renderer.rules.heading_open ?? ((tokens, idx, options, env, self) => self.renderToken(tokens, idx, options));
+  const defaultLinkOpen = markdown.renderer.rules.link_open ?? ((tokens, idx, options, env, self) => self.renderToken(tokens, idx, options));
+  markdown.renderer.rules.heading_open = (tokens, idx, options, env, self) => {
+    const heading = headings[headingIndex];
+    headingIndex += 1;
+    if (heading) tokens[idx].attrSet('id', heading.id);
+    return defaultHeadingOpen(tokens, idx, options, env, self);
+  };
+  markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+    tokens[idx].attrSet('target', '_blank');
+    tokens[idx].attrSet('rel', 'noreferrer');
+    return defaultLinkOpen(tokens, idx, options, env, self);
+  };
+  return markdown;
+}
+
+function DocumentPage(props: { title: string; content: string }) {
+  const [copied, setCopied] = useState(false);
+  const allHeadings = useMemo(() => extractMarkdownHeadings(props.content || ''), [props.content]);
+  const headings = useMemo(() => allHeadings.filter(heading => heading.level <= 3).slice(0, 24), [allHeadings]);
+  const markdown = useMemo(() => createMarkdownRenderer(allHeadings), [allHeadings]);
+  const html = useMemo(() => markdown.render(props.content || ''), [markdown, props.content]);
+  const cards = headings
+    .filter(heading => heading.level === 2)
+    .slice(0, props.title === '更新日志' ? 8 : 6)
+    .map(heading => {
+      const match = /^\[?([^\]\s]+)\]?\s*-\s*(.+)$/.exec(heading.text);
+      return { ...heading, label: match?.[1] ?? heading.text, description: match?.[2] ?? '阅读这一节' };
+    });
+  async function copyPage() {
+    await navigator.clipboard?.writeText(props.content);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  }
+  return <div class="doc-shell">
+    <aside class="doc-sidebar">
+      <div class="doc-kicker">文档导航</div>
+      <h2>{props.title}</h2>
+      <div class="doc-actions">
+        <button class="ghost" onClick={() => void copyPage()}>{copied ? '已复制' : '复制页面'}</button>
+      </div>
+      <nav class="doc-toc">
+        {headings.map(heading => <a href={`#${heading.id}`} class={`toc-level-${heading.level}`}>{heading.text}</a>)}
+      </nav>
+    </aside>
+    <article class="doc-content">
+      {!props.content && <div class="doc-loading">正在加载文档...</div>}
+      {props.content && <div class="doc-hero">
+        <span>{props.title === '更新日志' ? '版本记录' : '使用指南'}</span>
+        <strong>{props.title}</strong>
+      </div>}
+      {cards.length > 0 && <div class="update-grid">
+        {cards.map(card => <a class="update-card" href={`#${card.id}`}>
+          <span>{props.title === '更新日志' ? card.label : '章节'}</span>
+          <strong>{card.text}</strong>
+          <small>{card.description}</small>
+        </a>)}
+      </div>}
+      <div class="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
+    </article>
+  </div>;
+}
+
+type BackupEntry = {
+  name: string;
+  path: string;
+  kind: string;
+  createdAt: string;
+  size: number;
+};
+
+function formatBytes(size: number): string {
+  if (!Number.isFinite(size) || size <= 0) return '0 B';
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function formatDateTime(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function BackupsPage(props: { api: <T>(path: string, init?: RequestInit) => Promise<T>; endpoint: string }) {
+  const [items, setItems] = useState<BackupEntry[]>([]);
   const [error, setError] = useState('');
-  useEffect(() => {
-    props.api<unknown[]>(props.endpoint).then(setItems).catch(err => setError(err instanceof Error ? err.message : String(err)));
-  }, [props.endpoint]);
+  const [restoring, setRestoring] = useState('');
+
+  async function load() {
+    setError('');
+    try {
+      setItems(await props.api<BackupEntry[]>(props.endpoint));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function restore(item: BackupEntry) {
+    if (!window.confirm(`确认恢复备份：${item.name}？\n恢复前会自动再创建一份当前配置备份。`)) return;
+    setRestoring(item.path);
+    try {
+      await props.api('/api/backups/restore', { method: 'POST', body: JSON.stringify({ path: item.path }) });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRestoring('');
+    }
+  }
+
+  useEffect(() => { void load(); }, [props.endpoint]);
   if (error) return <div class="status error">{error}</div>;
-  return <section class="panel full-panel"><div class="list">{items.map(item => <div class="list-item"><JsonBlock value={item} /></div>)}</div></section>;
+  return <section class="panel full-panel backups-page">
+    {items.length === 0 && <div class="empty-inspector">还没有备份。保存配置或手动创建备份后会出现在这里。</div>}
+    {items.length > 0 && <div class="backup-list">{items.map(item => <article class="backup-card">
+      <div>
+        <span class="backup-kind">{item.kind}</span>
+        <strong>{item.name}</strong>
+        <small>{formatDateTime(item.createdAt)} · {formatBytes(item.size)}</small>
+      </div>
+      <button class="ghost" disabled={Boolean(restoring)} onClick={() => void restore(item)}>{restoring === item.path ? '恢复中...' : '恢复'}</button>
+    </article>)}</div>}
+  </section>;
 }
 
 function Maintenance(props: { checks: unknown[] }) {
-  return <section class="panel full-panel"><div class="list">{props.checks.map(check => {
-    const item = check as { id: string; label: string; ok: boolean; details: string[] };
-    return <div class="list-item"><strong>{item.label}</strong><span class="badge">{item.ok ? 'OK' : '需要处理'}</span><JsonBlock value={item.details} /></div>;
-  })}</div></section>;
+  return <section class="panel full-panel maintenance-page">
+    <div class="maintenance-list">{props.checks.map(check => {
+      const item = check as { id: string; label: string; ok: boolean; details: string[] };
+      return <article class={`maintenance-card ${item.ok ? 'ok' : 'warning'}`}>
+        <div>
+          <strong>{item.label}</strong>
+          <span>{item.ok ? '已通过' : '需要处理'}</span>
+        </div>
+        {item.details.length > 0
+          ? <ul>{item.details.map(detail => <li>{detail}</li>)}</ul>
+          : <p>未发现遗漏项。</p>}
+      </article>;
+    })}</div>
+  </section>;
 }

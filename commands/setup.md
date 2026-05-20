@@ -198,12 +198,31 @@ if (-not $pluginDir) {
   exit 1
 }
 
-try {
-  $width = [Console]::WindowWidth
-  if ($width -gt 4) {
-    $env:CLAUDE_HUD_TERMINAL_WIDTH = [string]($width - 4)
+function Get-PositiveInt($value) {
+  $parsed = 0
+  if ([int]::TryParse([string]$value, [ref]$parsed) -and $parsed -gt 0) {
+    return $parsed
   }
-} catch {}
+  return $null
+}
+
+$hudWidth = Get-PositiveInt $env:CLAUDE_HUD_TERMINAL_WIDTH
+if (-not $hudWidth) {
+  $terminalWidth = @(
+    (Get-PositiveInt $env:COLUMNS),
+    $(try { Get-PositiveInt $Host.UI.RawUI.WindowSize.Width } catch { $null }),
+    $(try { Get-PositiveInt ([Console]::WindowWidth) } catch { $null }),
+    $(try { Get-PositiveInt $Host.UI.RawUI.BufferSize.Width } catch { $null }),
+    $(try { Get-PositiveInt ([Console]::BufferWidth) } catch { $null })
+  ) | Where-Object { $_ } | Select-Object -First 1
+
+  if ($terminalWidth -gt 4) {
+    $hudWidth = $terminalWidth - 4
+  }
+}
+if ($hudWidth) {
+  $env:CLAUDE_HUD_TERMINAL_WIDTH = [string]$hudWidth
+}
 
 $entry = Join-Path $pluginDir.FullName 'dist\index.js'
 if (-not (Test-Path $entry)) {
