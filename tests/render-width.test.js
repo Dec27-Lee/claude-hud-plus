@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { render } from '../dist/render/index.js';
+import { render, renderToLines } from '../dist/render/index.js';
 import { mergeConfig } from '../dist/config.js';
 import { setLanguage } from '../dist/i18n/index.js';
 
@@ -120,6 +120,16 @@ function captureRender(ctx) {
 
 function countContaining(lines, needle) {
   return lines.filter(line => line.includes(needle)).length;
+}
+
+function osc8State(line) {
+  const tokens = line.match(/\x1b\]8;[^\x07\x1b]*(?:\x07|\x1b\\)/g) ?? [];
+  return tokens.reduce((state, token) => {
+    const body = token.replace(/^\x1b\]8;/, '').replace(/(?:\x07|\x1b\\)$/, '');
+    const uriSeparator = body.indexOf(';');
+    const closing = uriSeparator >= 0 && body.slice(uriSeparator + 1) === '';
+    return closing ? state - 1 : state + 1;
+  }, 0);
 }
 
 test('render wraps long lines to terminal width and keeps all activity lines visible', () => {
@@ -369,6 +379,23 @@ test('render ignores BEL-terminated OSC 8 hyperlink sequences when measuring lin
   assert.ok(lines[0].includes('linked-label'), 'hyperlink label text should still render');
   assert.ok(lines[0].includes('1m'), 'later elements should not be wrapped off the line');
   assert.ok(displayWidth(lines[0]) <= 47, 'visible width should respect terminal width');
+});
+
+test('render closes OSC 8 project hyperlink when truncating a row', () => {
+  const ctx = baseContext();
+  ctx.config.rows = [['project']];
+  ctx.config.rowOverflow = 'truncate';
+  ctx.config.display.showModel = false;
+  ctx.config.display.showContextBar = false;
+  ctx.config.display.showConfigCounts = false;
+  ctx.config.display.showUsage = false;
+  ctx.stdin.cwd = '/tmp/very-long-project-name-that-must-be-truncated';
+
+  const [line] = renderToLines(ctx, { width: 18 });
+
+  assert.ok(line.includes('\x1b]8;;file:'), 'project name should still be a file hyperlink');
+  assert.equal(osc8State(line), 0, `truncated line should not leave an open OSC 8 hyperlink: ${JSON.stringify(line)}`);
+  assert.ok(stripAnsi(line).includes('...'), 'row should be truncated');
 });
 
 test('render does not wrap when no real terminal width is available', () => {

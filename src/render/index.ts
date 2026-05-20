@@ -158,6 +158,27 @@ function sliceVisible(str: string, maxVisible: number): string {
   return result;
 }
 
+function isOsc8HyperlinkToken(token: string): boolean {
+  return token.startsWith('\x1b]8;');
+}
+
+function isOsc8ClosingToken(token: string): boolean {
+  const body = token.replace(/^\x1b\]8;/, '').replace(/(?:\x07|\x1b\\)$/, '');
+  const uriSeparator = body.indexOf(';');
+  return uriSeparator >= 0 && body.slice(uriSeparator + 1) === '';
+}
+
+function closeOpenOsc8Hyperlink(str: string): string {
+  let open = false;
+  for (const token of splitAnsiTokens(str)) {
+    if (token.type !== 'ansi' || !isOsc8HyperlinkToken(token.value)) {
+      continue;
+    }
+    open = !isOsc8ClosingToken(token.value);
+  }
+  return open ? `${str}\x1b]8;;\x1b\\` : str;
+}
+
 function truncateToWidth(str: string, maxWidth: number): string {
   if (maxWidth <= 0 || visualLength(str) <= maxWidth) {
     return str;
@@ -165,7 +186,7 @@ function truncateToWidth(str: string, maxWidth: number): string {
 
   const suffix = maxWidth >= 3 ? '...' : '.'.repeat(maxWidth);
   const keep = Math.max(0, maxWidth - suffix.length);
-  return `${sliceVisible(str, keep)}${suffix}${RESET}`;
+  return `${closeOpenOsc8Hyperlink(sliceVisible(str, keep))}${suffix}${RESET}`;
 }
 
 function splitLineBySeparators(line: string): { segments: string[]; separators: string[] } {

@@ -126,13 +126,31 @@ function sliceVisible(str, maxVisible) {
     }
     return result;
 }
+function isOsc8HyperlinkToken(token) {
+    return token.startsWith('\x1b]8;');
+}
+function isOsc8ClosingToken(token) {
+    const body = token.replace(/^\x1b\]8;/, '').replace(/(?:\x07|\x1b\\)$/, '');
+    const uriSeparator = body.indexOf(';');
+    return uriSeparator >= 0 && body.slice(uriSeparator + 1) === '';
+}
+function closeOpenOsc8Hyperlink(str) {
+    let open = false;
+    for (const token of splitAnsiTokens(str)) {
+        if (token.type !== 'ansi' || !isOsc8HyperlinkToken(token.value)) {
+            continue;
+        }
+        open = !isOsc8ClosingToken(token.value);
+    }
+    return open ? `${str}\x1b]8;;\x1b\\` : str;
+}
 function truncateToWidth(str, maxWidth) {
     if (maxWidth <= 0 || visualLength(str) <= maxWidth) {
         return str;
     }
     const suffix = maxWidth >= 3 ? '...' : '.'.repeat(maxWidth);
     const keep = Math.max(0, maxWidth - suffix.length);
-    return `${sliceVisible(str, keep)}${suffix}${RESET}`;
+    return `${closeOpenOsc8Hyperlink(sliceVisible(str, keep))}${suffix}${RESET}`;
 }
 function splitLineBySeparators(line) {
     const segments = [];
