@@ -1,5 +1,5 @@
 import type { RenderContext } from '../../types.js';
-import { getContextColor, RESET, label, warning as warningColor } from '../colors.js';
+import { getContextColor, RESET, labelTitle, labelValue, warning as warningColor } from '../colors.js';
 import { t } from '../../i18n/index.js';
 
 function getPromptCacheWarningSeconds(ttlSeconds: number): number {
@@ -12,7 +12,7 @@ function colorPromptCacheValue(
   ctx: RenderContext,
 ): string {
   if (state === 'expired') {
-    return label(value, ctx.config?.colors);
+    return labelValue(value, ctx.config?.colors);
   }
 
   if (state === 'warning') {
@@ -65,5 +65,5 @@ export function renderPromptCacheLine(ctx: RenderContext, now: number = Date.now
       ? 'warning'
       : 'active';
 
-  return `${label(t('label.promptCache'), ctx.config?.colors)} ${colorPromptCacheValue(`⏱ ${formatPromptCacheCountdown(remainingMs)}`, state, ctx)}`;
+  return `${labelTitle(t('label.promptCache'), ctx.config?.colors)} ${colorPromptCacheValue(`⏱ ${formatPromptCacheCountdown(remainingMs)}`, state, ctx)}`;
 }

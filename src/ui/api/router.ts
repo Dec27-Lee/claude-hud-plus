@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { configBackups, createConfigDiff, getEffectiveConfig, readRawConfig, resetConfig, saveConfigDraft, validateConfigDraft } from '../services/config-service.js';
 import { renderPreview } from '../services/preview-service.js';
+import type { ConfigPreviewRequest } from '../shared/api-types.js';
 import { getStatusLineState, planStatusLineCommand, saveStatusLineCommand } from '../services/statusline-service.js';
 import { diagnoseCcr, getCcrStatus } from '../services/ccr-service.js';
 import { commandDiff, listCommands, readCommand, restoreDefaultCommand, saveCommand } from '../services/command-service.js';
@@ -108,7 +109,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, url: 
     }
 
     if (req.method === 'POST' && url.pathname === '/api/config/preview') {
-      const body = await readBody(req) as { config?: unknown; terminalWidth?: number | null };
+      const body = await readBody(req) as ConfigPreviewRequest;
       sendJson(res, 200, renderPreview(body));
       return true;
     }

@@ -39,6 +39,8 @@ export interface HudColorOverrides {
     git: HudColorValue;
     gitBranch: HudColorValue;
     label: HudColorValue;
+    labelTitle: HudColorValue;
+    labelValue: HudColorValue;
     custom: HudColorValue;
     barFilled: string;
     barEmpty: string;

@@ -1,11 +1,11 @@
-import { getContextColor, RESET, label, warning as warningColor } from '../colors.js';
+import { getContextColor, RESET, labelTitle, labelValue, warning as warningColor } from '../colors.js';
 import { t } from '../../i18n/index.js';
 function getPromptCacheWarningSeconds(ttlSeconds) {
     return Math.min(ttlSeconds, Math.max(60, Math.floor(ttlSeconds / 5)));
 }
 function colorPromptCacheValue(value, state, ctx) {
     if (state === 'expired') {
-        return label(value, ctx.config?.colors);
+        return labelValue(value, ctx.config?.colors);
     }
     if (state === 'warning') {
         return warningColor(value, ctx.config?.colors);
@@ -45,6 +45,6 @@ export function renderPromptCacheLine(ctx, now = Date.now()) {
         : remainingMs <= getPromptCacheWarningSeconds(ttlSeconds) * 1000
             ? 'warning'
             : 'active';
-    return `${label(t('label.promptCache'), ctx.config?.colors)} ${colorPromptCacheValue(`⏱ ${formatPromptCacheCountdown(remainingMs)}`, state, ctx)}`;
+    return `${labelTitle(t('label.promptCache'), ctx.config?.colors)} ${colorPromptCacheValue(`⏱ ${formatPromptCacheCountdown(remainingMs)}`, state, ctx)}`;
 }
 //# sourceMappingURL=prompt-cache.js.map

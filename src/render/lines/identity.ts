@@ -4,7 +4,7 @@ import {
   getBufferedPercent,
   getTotalTokens,
 } from "../../stdin.js";
-import { coloredBar, label, getContextColor, RESET } from "../colors.js";
+import { coloredBar, labelValue, getContextColor, RESET } from "../colors.js";
 import { getAdaptiveBarWidth } from "../../utils/terminal.js";
 import { t } from "../../i18n/index.js";
 import { progressLabel } from "./label-align.js";
@@ -81,7 +81,7 @@ export function renderIdentityLine(
         (usage.cache_creation_input_tokens ?? 0) +
           (usage.cache_read_input_tokens ?? 0),
       );
-      line += label(
+      line += labelValue(
         ` (${t("format.in")}: ${input}, ${t("format.cache")}: ${cache})`,
         colors,
       );

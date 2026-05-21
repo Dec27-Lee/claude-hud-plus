@@ -1,5 +1,5 @@
 import type { RenderContext } from '../../types.js';
-import { label } from '../colors.js';
+import { labelTitle, labelValue } from '../colors.js';
 import { getLanguage, t } from '../../i18n/index.js';
 
 function pad(n: number): string {
@@ -57,18 +57,18 @@ export function renderSessionTimeLine(ctx: RenderContext, nowFn?: () => number):
 
   if (showStart && ctx.transcript.sessionStart) {
     const startStr = formatStartDate(ctx.transcript.sessionStart);
-    parts.push(`${label(`${t('label.sessionStarted')}:`, colors)} ${startStr}`);
+    parts.push(`${labelTitle(`${t('label.sessionStarted')}:`, colors)} ${startStr}`);
   }
 
   if (showLastReply && ctx.transcript.lastAssistantResponseAt) {
     const now = nowFn ? nowFn() : Date.now();
     const elapsed = now - ctx.transcript.lastAssistantResponseAt.getTime();
-    parts.push(`${label(`${t('label.lastReply')}:`, colors)} ${formatRelativeTime(elapsed)}`);
+    parts.push(`${labelTitle(`${t('label.lastReply')}:`, colors)} ${formatRelativeTime(elapsed)}`);
   }
 
   if (parts.length === 0) {
     return null;
   }
 
-  return parts.join(` ${label('│', colors)} `);
+  return parts.join(` ${labelValue('│', colors)} `);
 }

@@ -1,4 +1,4 @@
-import { label } from '../colors.js';
+import { labelTitle, labelValue } from '../colors.js';
 import { t } from '../../i18n/index.js';
 function formatTokens(n) {
     if (n >= 1000000) {
@@ -30,6 +30,6 @@ export function renderSessionTokensLine(ctx) {
     if (tokens.cacheCreationTokens > 0 || tokens.cacheReadTokens > 0) {
         parts.push(`${t('format.cache')}: ${formatTokens(tokens.cacheCreationTokens + tokens.cacheReadTokens)}`);
     }
-    return label(`${t('label.tokens')} ${formatTokens(total)} (${parts.join(', ')})`, colors);
+    return `${labelTitle(t('label.tokens'), colors)} ${labelValue(`${formatTokens(total)} (${parts.join(', ')})`, colors)}`;
 }
 //# sourceMappingURL=session-tokens.js.map

@@ -73,7 +73,7 @@ test('loadConfig returns valid config structure', async () => {
   assert.ok(['full', 'compact', 'short'].includes(config.display.modelFormat), 'modelFormat should be valid');
   assert.equal(typeof config.display.modelOverride, 'string', 'modelOverride should be string');
   assert.equal(typeof config.colors, 'object');
-  for (const key of ['context', 'usage', 'warning', 'usageWarning', 'critical', 'model', 'project', 'git', 'gitBranch', 'label', 'custom']) {
+  for (const key of ['context', 'usage', 'warning', 'usageWarning', 'critical', 'model', 'project', 'git', 'gitBranch', 'label', 'labelTitle', 'labelValue', 'custom']) {
     const t = typeof config.colors[key];
     assert.ok(t === 'string' || t === 'number', `colors.${key} should be string or number, got ${t}`);
   }
@@ -614,6 +614,8 @@ test('mergeConfig defaults colors to expected semantic palette', () => {
   assert.equal(config.colors.git, '#C084FC');
   assert.equal(config.colors.gitBranch, '#22D3EE');
   assert.equal(config.colors.label, 'dim');
+  assert.equal(config.colors.labelTitle, 'dim');
+  assert.equal(config.colors.labelValue, 'dim');
   assert.equal(config.colors.custom, 208);
   assert.deepEqual(config.colors.contextBands, []);
   assert.deepEqual(config.colors.usageBands, []);
@@ -666,6 +668,8 @@ test('mergeConfig accepts valid color overrides and filters invalid values', () 
       git: 'cyan',
       gitBranch: 'not-a-color',
       label: 'dim',
+      labelTitle: '#abcdef',
+      labelValue: 250,
       custom: '#ff6600',
     },
   });
@@ -680,6 +684,8 @@ test('mergeConfig accepts valid color overrides and filters invalid values', () 
   assert.equal(config.colors.git, 'cyan');
   assert.equal(config.colors.gitBranch, DEFAULT_CONFIG.colors.gitBranch);
   assert.equal(config.colors.label, 'dim');
+  assert.equal(config.colors.labelTitle, '#abcdef');
+  assert.equal(config.colors.labelValue, 250);
   assert.equal(config.colors.custom, '#ff6600');
 });
 

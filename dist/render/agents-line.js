@@ -1,4 +1,4 @@
-import { yellow, green, magenta, label } from './colors.js';
+import { yellow, green, magenta, labelValue } from './colors.js';
 const MAX_RECENT_COMPLETED = 2;
 const MAX_AGENTS_SHOWN = 3;
 export function renderAgentsLine(ctx) {
@@ -40,12 +40,12 @@ function getStatusIcon(status) {
 function formatAgent(agent, colors) {
     const statusIcon = getStatusIcon(agent.status);
     const type = magenta(agent.type);
-    const model = agent.model ? label(`[${agent.model}]`, colors) : '';
+    const model = agent.model ? labelValue(`[${agent.model}]`, colors) : '';
     const desc = agent.description
-        ? label(`: ${truncateDesc(agent.description)}`, colors)
+        ? labelValue(`: ${truncateDesc(agent.description)}`, colors)
         : '';
     const elapsed = formatElapsed(agent);
-    return `${statusIcon} ${type}${model ? ` ${model}` : ''}${desc} ${label(`(${elapsed})`, colors)}`;
+    return `${statusIcon} ${type}${model ? ` ${model}` : ''}${desc} ${labelValue(`(${elapsed})`, colors)}`;
 }
 function truncateDesc(desc, maxLen = 40) {
     if (desc.length <= maxLen)

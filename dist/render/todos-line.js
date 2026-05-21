@@ -1,4 +1,4 @@
-import { yellow, green, label } from "./colors.js";
+import { yellow, green, labelValue } from "./colors.js";
 import { t } from "../i18n/index.js";
 export function renderTodosLine(ctx) {
     const { todos } = ctx.transcript;
@@ -11,12 +11,12 @@ export function renderTodosLine(ctx) {
     const total = todos.length;
     if (!inProgress) {
         if (completed === total && total > 0) {
-            return `${green("✓")} ${t("status.allTodosComplete")} ${label(`(${completed}/${total})`, colors)}`;
+            return `${green("✓")} ${t("status.allTodosComplete")} ${labelValue(`(${completed}/${total})`, colors)}`;
         }
         return null;
     }
     const content = truncateContent(inProgress.content);
-    const progress = label(`(${completed}/${total})`, colors);
+    const progress = labelValue(`(${completed}/${total})`, colors);
     return `${yellow("▸")} ${content} ${progress}`;
 }
 function truncateContent(content, maxLen = 50) {

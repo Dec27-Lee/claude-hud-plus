@@ -10,7 +10,7 @@ declare function plainTextWidth(str: string): number;
 declare function maxLabelWidth(): number;
 /**
  * Return a label whose visible text is right-padded to align with the widest
- * progress-bar label in the current locale, then wrapped with the `label()`
+ * progress-bar label in the current locale, then wrapped with the `labelTitle()`
  * ANSI helper.
  */
 export declare function paddedLabel(key: MessageKey, colors?: Partial<HudColorOverrides>): string;

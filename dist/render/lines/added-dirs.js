@@ -1,7 +1,7 @@
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { t } from '../../i18n/index.js';
-import { dim, label } from '../colors.js';
+import { dim, labelTitle } from '../colors.js';
 const CONTROL_AND_BIDI_PATTERN = new RegExp('[' +
     '\\u0000-\\u001F\\u007F-\\u009F' +
     '\\u061C\\u200E\\u200F' +
@@ -79,6 +79,6 @@ export function renderAddedDirsLine(ctx) {
     if (overflow > 0) {
         rendered.push(dim(`+${formatMore(overflow)}`));
     }
-    return `${label(`${t('label.addedDirs')}:`, colors)} ${rendered.join(dim(', '))}`;
+    return `${labelTitle(`${t('label.addedDirs')}:`, colors)} ${rendered.join(dim(', '))}`;
 }
 //# sourceMappingURL=added-dirs.js.map

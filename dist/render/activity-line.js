@@ -1,4 +1,4 @@
-import { green, label, magenta, yellow } from './colors.js';
+import { green, labelValue, magenta, yellow } from './colors.js';
 import { renderAgentsPart } from './agents-line.js';
 import { renderTodosLine } from './todos-line.js';
 import { renderToolsLine } from './tools-line.js';
@@ -99,7 +99,7 @@ function renderToolSummary(tools, ctx) {
     const running = tools.filter(tool => tool.status === 'running').length;
     const errors = tools.filter(tool => tool.status === 'error').length;
     const icon = running > 0 ? yellow('◐') : errors > 0 ? yellow('⚠') : green('✓');
-    const suffix = running > 0 ? ` ${label(`(${running} running)`, ctx.config.colors)}` : '';
+    const suffix = running > 0 ? ` ${labelValue(`(${running} running)`, ctx.config.colors)}` : '';
     return `${icon} Tools ${tools.length}${suffix}`;
 }
 function renderAgentSummary(agents, ctx) {
@@ -108,7 +108,7 @@ function renderAgentSummary(agents, ctx) {
     }
     const running = agents.filter(agent => agent.status === 'running').length;
     const icon = running > 0 ? yellow('◐') : green('✓');
-    const suffix = running > 0 ? ` ${label(`(${running} running)`, ctx.config.colors)}` : '';
+    const suffix = running > 0 ? ` ${labelValue(`(${running} running)`, ctx.config.colors)}` : '';
     return `${icon} Agents ${agents.length}${suffix}`;
 }
 function renderTodoSummary(todos, ctx) {
@@ -117,7 +117,7 @@ function renderTodoSummary(todos, ctx) {
     }
     const inProgress = todos.find(todo => todo.status === 'in_progress');
     const completed = todos.filter(todo => todo.status === 'completed').length;
-    const progress = label(`(${completed}/${todos.length})`, ctx.config.colors);
+    const progress = labelValue(`(${completed}/${todos.length})`, ctx.config.colors);
     if (inProgress) {
         return `${yellow('▸')} ${truncateText(inProgress.content, 36)} ${progress}`;
     }

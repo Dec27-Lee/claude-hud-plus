@@ -1,5 +1,5 @@
 import type { RenderContext } from '../types.js';
-import { yellow, green, cyan, label } from './colors.js';
+import { yellow, green, cyan, labelValue } from './colors.js';
 
 export function renderToolsLine(ctx: RenderContext): string | null {
   const { tools } = ctx.transcript;
@@ -16,7 +16,7 @@ export function renderToolsLine(ctx: RenderContext): string | null {
 
   for (const tool of runningTools.slice(-2)) {
     const target = tool.target ? truncatePath(tool.target) : '';
-    parts.push(`${yellow('◐')} ${cyan(tool.name)}${target ? label(`: ${target}`, colors) : ''}`);
+    parts.push(`${yellow('◐')} ${cyan(tool.name)}${target ? labelValue(`: ${target}`, colors) : ''}`);
   }
 
   const toolCounts = new Map<string, number>();
@@ -30,7 +30,7 @@ export function renderToolsLine(ctx: RenderContext): string | null {
     .slice(0, 4);
 
   for (const [name, count] of sortedTools) {
-    parts.push(`${green('✓')} ${name} ${label(`×${count}`, colors)}`);
+    parts.push(`${green('✓')} ${name} ${labelValue(`×${count}`, colors)}`);
   }
 
   if (parts.length === 0) {

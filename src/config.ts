@@ -57,6 +57,8 @@ export interface HudColorOverrides {
   git: HudColorValue;
   gitBranch: HudColorValue;
   label: HudColorValue;
+  labelTitle: HudColorValue;
+  labelValue: HudColorValue;
   custom: HudColorValue;
   barFilled: string;
   barEmpty: string;
@@ -286,6 +288,8 @@ export const DEFAULT_CONFIG: HudConfig = {
     git: '#C084FC',
     gitBranch: '#22D3EE',
     label: 'dim',
+    labelTitle: 'dim',
+    labelValue: 'dim',
     custom: 208,
     barFilled: '█',
     barEmpty: '░',
@@ -813,6 +817,16 @@ export function mergeConfig(userConfig: Partial<HudConfig>): HudConfig {
     label: validateColorValue(migrated.colors?.label)
       ? migrated.colors.label
       : DEFAULT_CONFIG.colors.label,
+    labelTitle: validateColorValue(migrated.colors?.labelTitle)
+      ? migrated.colors.labelTitle
+      : validateColorValue(migrated.colors?.label)
+        ? migrated.colors.label
+        : DEFAULT_CONFIG.colors.labelTitle,
+    labelValue: validateColorValue(migrated.colors?.labelValue)
+      ? migrated.colors.labelValue
+      : validateColorValue(migrated.colors?.label)
+        ? migrated.colors.label
+        : DEFAULT_CONFIG.colors.labelValue,
     custom: validateColorValue(migrated.colors?.custom)
       ? migrated.colors.custom
       : DEFAULT_CONFIG.colors.custom,

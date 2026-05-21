@@ -1,4 +1,4 @@
-import { label } from "../colors.js";
+import { labelTitle } from "../colors.js";
 import { t } from "../../i18n/index.js";
 import { codePointCellWidth, isCjkAmbiguousWide } from "../width.js";
 /** Label keys that should be aligned when rendered on separate lines. */
@@ -38,17 +38,17 @@ function maxLabelWidth() {
 }
 /**
  * Return a label whose visible text is right-padded to align with the widest
- * progress-bar label in the current locale, then wrapped with the `label()`
+ * progress-bar label in the current locale, then wrapped with the `labelTitle()`
  * ANSI helper.
  */
 export function paddedLabel(key, colors) {
     const text = t(key);
     const pad = maxLabelWidth() - plainTextWidth(text);
     const padded = pad > 0 ? text + " ".repeat(pad) : text;
-    return label(padded, colors);
+    return labelTitle(padded, colors);
 }
 export function progressLabel(key, colors, align = false) {
-    return align ? paddedLabel(key, colors) : label(t(key), colors);
+    return align ? paddedLabel(key, colors) : labelTitle(t(key), colors);
 }
 // Exported for testing only.
 export { plainTextWidth as _plainTextWidth, maxLabelWidth as _maxLabelWidth };

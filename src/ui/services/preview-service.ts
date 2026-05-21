@@ -4,7 +4,7 @@ import type { HudConfig } from '../../config.js';
 import { setLanguage } from '../../i18n/index.js';
 import { renderToLines } from '../../render/index.js';
 import type { RenderContext, StdinData, TranscriptData } from '../../types.js';
-import type { ConfigPreviewResult } from '../shared/api-types.js';
+import type { ConfigPreviewRequest, ConfigPreviewResult, PreviewTheme } from '../shared/api-types.js';
 
 const ANSI_ESCAPE_GLOBAL = /(?:\x1b\[[0-9;]*m|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\))/g;
 
@@ -41,18 +41,34 @@ function xterm256ToHex(code: number): string {
   return '#e5e7eb';
 }
 
-function ansiCodesToStyle(codes: number[]): string | null {
+const ANSI_PALETTES: Record<PreviewTheme, { normal: string[]; bright: string[] }> = {
+  dark: {
+    normal: ['#111827', '#ef4444', '#22c55e', '#eab308', '#3b82f6', '#d946ef', '#06b6d4', '#e5e7eb'],
+    bright: ['#64748b', '#f87171', '#4ade80', '#facc15', '#60a5fa', '#e879f9', '#22d3ee', '#f8fafc'],
+  },
+  light: {
+    normal: ['#111827', '#dc2626', '#15803d', '#a16207', '#2563eb', '#9333ea', '#0891b2', '#374151'],
+    bright: ['#6b7280', '#b91c1c', '#166534', '#854d0e', '#1d4ed8', '#7e22ce', '#0e7490', '#111827'],
+  },
+};
+
+function normalizePreviewTheme(value: unknown): PreviewTheme {
+  return value === 'light' ? 'light' : 'dark';
+}
+
+function ansiCodesToStyle(codes: number[], theme: PreviewTheme): string | null {
   let color: string | null = null;
   let opacity: string | null = null;
+  const palette = ANSI_PALETTES[theme];
 
   for (let index = 0; index < codes.length; index += 1) {
     const code = codes[index];
     if (code === 2) opacity = '0.62';
     if (code >= 30 && code <= 37) {
-      color = ['#111827', '#ef4444', '#22c55e', '#eab308', '#3b82f6', '#d946ef', '#06b6d4', '#e5e7eb'][code - 30];
+      color = palette.normal[code - 30];
     }
     if (code >= 90 && code <= 97) {
-      color = ['#64748b', '#f87171', '#4ade80', '#facc15', '#60a5fa', '#e879f9', '#22d3ee', '#f8fafc'][code - 90];
+      color = palette.bright[code - 90];
     }
     if (code === 38 && codes[index + 1] === 5 && typeof codes[index + 2] === 'number') {
       color = xterm256ToHex(codes[index + 2]);
@@ -68,7 +84,7 @@ function ansiCodesToStyle(codes: number[]): string | null {
   return styles.length > 0 ? styles.join(';') : null;
 }
 
-function ansiToHtml(value: string): string {
+function ansiToHtml(value: string, theme: PreviewTheme): string {
   let html = '';
   let cursor = 0;
   let spanOpen = false;
@@ -89,7 +105,7 @@ function ansiToHtml(value: string): string {
       continue;
     }
 
-    const style = ansiCodesToStyle(codes);
+    const style = ansiCodesToStyle(codes, theme);
     if (style) {
       if (spanOpen) html += '</span>';
       html += `<span style="${style}">`;
@@ -202,12 +218,11 @@ export function createPreviewContext(config: HudConfig, overrides?: { stdin?: Pa
   };
 }
 
-export function renderPreview(input: {
-  config?: unknown;
-  terminalWidth?: number | null;
+export function renderPreview(input: ConfigPreviewRequest & {
   stdin?: Partial<StdinData>;
   transcript?: Partial<TranscriptData>;
 }): ConfigPreviewResult {
+  const previewTheme = normalizePreviewTheme(input.previewTheme);
   const config = mergeConfig((input.config ?? {}) as Partial<HudConfig>);
   setLanguage(config.language);
   const width = typeof input.terminalWidth === 'number' && Number.isFinite(input.terminalWidth)
@@ -232,7 +247,7 @@ export function renderPreview(input: {
     lines,
     text: lines.join('\n'),
     plainText: plainLines.join('\n'),
-    html: `<pre class="ansi-preview">${lines.map(ansiToHtml).join('\n')}</pre>`,
+    html: `<pre class="ansi-preview ansi-preview-${previewTheme}">${lines.map(line => ansiToHtml(line, previewTheme)).join('\n')}</pre>`,
     width,
     warnings: [],
   };

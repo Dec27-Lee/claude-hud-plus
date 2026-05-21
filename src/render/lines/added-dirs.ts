@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { RenderContext } from '../../types.js';
 import { t } from '../../i18n/index.js';
-import { dim, label } from '../colors.js';
+import { dim, labelTitle } from '../colors.js';
 
 const CONTROL_AND_BIDI_PATTERN = new RegExp(
   '[' +
@@ -91,5 +91,5 @@ export function renderAddedDirsLine(ctx: RenderContext): string | null {
     rendered.push(dim(`+${formatMore(overflow)}`));
   }
 
-  return `${label(`${t('label.addedDirs')}:`, colors)} ${rendered.join(dim(', '))}`;
+  return `${labelTitle(`${t('label.addedDirs')}:`, colors)} ${rendered.join(dim(', '))}`;
 }

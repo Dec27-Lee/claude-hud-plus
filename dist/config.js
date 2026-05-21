@@ -142,6 +142,8 @@ export const DEFAULT_CONFIG = {
         git: '#C084FC',
         gitBranch: '#22D3EE',
         label: 'dim',
+        labelTitle: 'dim',
+        labelValue: 'dim',
         custom: 208,
         barFilled: '█',
         barEmpty: '░',
@@ -591,6 +593,16 @@ export function mergeConfig(userConfig) {
         label: validateColorValue(migrated.colors?.label)
             ? migrated.colors.label
             : DEFAULT_CONFIG.colors.label,
+        labelTitle: validateColorValue(migrated.colors?.labelTitle)
+            ? migrated.colors.labelTitle
+            : validateColorValue(migrated.colors?.label)
+                ? migrated.colors.label
+                : DEFAULT_CONFIG.colors.labelTitle,
+        labelValue: validateColorValue(migrated.colors?.labelValue)
+            ? migrated.colors.labelValue
+            : validateColorValue(migrated.colors?.label)
+                ? migrated.colors.label
+                : DEFAULT_CONFIG.colors.labelValue,
         custom: validateColorValue(migrated.colors?.custom)
             ? migrated.colors.custom
             : DEFAULT_CONFIG.colors.custom,

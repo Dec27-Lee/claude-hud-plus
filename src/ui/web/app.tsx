@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it';
+import { createPortal } from 'preact/compat';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 
 type JsonObject = Record<string, unknown>;
@@ -35,6 +36,8 @@ type Page = {
 };
 
 type DocumentKey = 'manual' | 'changelog';
+type UiTheme = 'dark' | 'light';
+type BuilderWorkspace = 'components' | 'colors';
 
 type SearchResult = {
   kind: string;
@@ -147,21 +150,13 @@ const itemConfigPaths: Record<string, string[]> = {
 
 const itemColorPaths: Record<string, string[]> = {
   model: ['colors.model'],
-  contextBar: ['colors.context', 'colors.warning', 'colors.critical', 'colors.contextBands', 'colors.barFilled', 'colors.barEmpty'],
-  contextValue: ['colors.context', 'colors.warning', 'colors.critical', 'colors.contextBands'],
+  contextBar: ['colors.context', 'colors.barFilled', 'colors.barEmpty', 'colors.contextBands'],
+  contextValue: ['colors.context', 'colors.contextBands'],
   project: ['colors.project'],
-  git: ['colors.git', 'colors.gitBranch', 'colors.warning', 'colors.critical'],
-  addedDirs: ['colors.label'],
-  sessionTokens: ['colors.label'],
-  usage: ['colors.usage', 'colors.usageWarning', 'colors.critical', 'colors.label', 'colors.usageBands', 'colors.barFilled', 'colors.barEmpty'],
-  promptCache: ['colors.label', 'colors.context', 'colors.warning'],
-  memory: ['colors.usage', 'colors.usageWarning', 'colors.critical', 'colors.label', 'colors.usageBands', 'colors.barFilled', 'colors.barEmpty'],
-  environment: ['colors.label'],
-  tools: ['colors.label'],
-  agents: ['colors.label'],
-  todos: ['colors.label'],
-  activity: ['colors.label', 'colors.context', 'colors.usage', 'colors.usageWarning', 'colors.warning', 'colors.critical', 'colors.usageBands', 'colors.barFilled', 'colors.barEmpty'],
-  sessionTime: ['colors.label'],
+  git: ['colors.git', 'colors.gitBranch'],
+  usage: ['colors.usage', 'colors.usageWarning', 'colors.barFilled', 'colors.barEmpty', 'colors.usageBands'],
+  promptCache: ['colors.context', 'colors.warning'],
+  memory: ['colors.usage', 'colors.usageWarning', 'colors.barFilled', 'colors.barEmpty', 'colors.usageBands'],
   customLine: ['colors.custom'],
 };
 
@@ -219,33 +214,25 @@ const activityInspectorSections: InspectorSection[] = [
     conditionalPaths: [{ enabledPath: 'activityLine.warnings.promptCache', paths: ['display.promptCacheTtlSeconds'] }],
   },
   {
-    title: '活动项视觉',
-    description: '影响 todos、agents、tools、sessionTime 等活动项里的辅助文字。',
-    paths: ['colors.label'],
-    visibleWhenAny: ['activityLine.items.todos', 'activityLine.items.agents', 'activityLine.items.tools', 'activityLine.items.sessionTime'],
-  },
-  {
-    title: '用量 / 内存视觉',
-    description: '只在 usage 或 memory 模块开启时显示。',
-    paths: ['colors.usage', 'colors.usageWarning', 'colors.critical', 'colors.usageBands', 'colors.barFilled', 'colors.barEmpty'],
+    title: '用量 / 内存归属色',
+    description: '只配置 usage 和 memory 的组件归属色；标题、数值、警告和危险色请到“颜色”页统一配置。',
+    paths: ['colors.usage'],
     visibleWhenAny: ['activityLine.warnings.usage', 'activityLine.warnings.memory'],
   },
   {
-    title: '环境信息视觉',
-    description: '只在 environment 模块开启时显示。',
-    paths: ['colors.label'],
-    visibleWhenAny: ['activityLine.warnings.environment'],
-  },
-  {
-    title: 'Prompt Cache 视觉',
-    description: '只在 promptCache 模块开启时显示。',
-    paths: ['colors.label', 'colors.context', 'colors.warning'],
+    title: 'Prompt Cache 归属色',
+    description: '只配置 Prompt Cache 正常倒计时使用的上下文色；标题和警告色请到“颜色”页统一配置。',
+    paths: ['colors.context'],
     visibleWhenAny: ['activityLine.warnings.promptCache'],
   },
 ];
 
 function tokenFromUrl(): string {
   return new URLSearchParams(window.location.search).get('token') || '';
+}
+
+function readInitialTheme(): UiTheme {
+  return window.localStorage.getItem('claude-hud-plus-ui-theme') === 'light' ? 'light' : 'dark';
 }
 
 function clone<T>(value: T): T {
@@ -364,7 +351,7 @@ function sectionsForItem(item: string, fields: FieldSchema[], draft: JsonObject,
   const visualFields = fieldsByPath(fields, itemColorPaths[item] ?? []);
   return [
     { title: '内容参数', description: '控制这个组件自身的显示内容和格式。', fields: contentFields },
-    { title: '视觉样式', description: '控制这个组件相关的颜色和符号。', fields: visualFields },
+    { title: '组件归属色', description: '这里只配置当前组件或同类组件的主色；标题、数值、状态和进度条颜色请切到右侧“颜色”工作台统一配置。', fields: visualFields },
   ].filter(section => section.fields.length > 0);
 }
 
@@ -437,6 +424,7 @@ function buildSearchResults(query: string, documents: Record<DocumentKey, string
 export function App() {
   const token = useMemo(tokenFromUrl, []);
   const [active, setActive] = useState('builder');
+  const [uiTheme, setUiTheme] = useState<UiTheme>(readInitialTheme);
   const [fields, setFields] = useState<FieldSchema[]>([]);
   const [rowItems, setRowItems] = useState<Record<string, RowItemMeta>>({});
   const [overview, setOverview] = useState<JsonObject | null>(null);
@@ -495,7 +483,7 @@ export function App() {
   async function refreshPreview(nextDraft = draft) {
     const result = await api<{ html: string }>('/api/config/preview', {
       method: 'POST',
-      body: JSON.stringify({ config: nextDraft, terminalWidth: measurePreviewColumns(nextDraft) }),
+      body: JSON.stringify({ config: nextDraft, terminalWidth: measurePreviewColumns(nextDraft), previewTheme: uiTheme }),
     });
     setPreviewHtml(result.html);
   }
@@ -527,9 +515,9 @@ export function App() {
   function updateField(field: FieldSchema, value: unknown) {
     let nextValue = value;
     if (field.ui === 'number' || field.ui === 'slider') nextValue = value === '' ? null : Number(value);
-    if (field.ui === 'json' || field.ui === 'row-builder') {
+    if ((field.ui === 'json' || field.ui === 'row-builder') && typeof value === 'string') {
       try {
-        nextValue = JSON.parse(String(value));
+        nextValue = JSON.parse(value);
       } catch {
         return;
       }
@@ -616,6 +604,13 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    document.documentElement.dataset.uiTheme = uiTheme;
+    window.localStorage.setItem('claude-hud-plus-ui-theme', uiTheme);
+    if (!previewHtml) return;
+    refreshPreview().catch(err => setError(err instanceof Error ? err.message : String(err)));
+  }, [uiTheme]);
+
+  useEffect(() => {
     if (!pendingSearchResult) return;
     if (active !== pendingSearchResult.pageId) return;
     const result = pendingSearchResult;
@@ -657,7 +652,7 @@ export function App() {
   }, [active, draft]);
 
   return (
-    <div class="app-shell">
+    <div class={`app-shell theme-${uiTheme}`} data-theme={uiTheme}>
       <main class={active === 'builder' ? 'main builder-main' : 'main'}>
         <div class="topbar">
           <div class="brand-card topbar-brand">
@@ -677,6 +672,17 @@ export function App() {
             {pages.map(page => <button class={active === page.id ? 'active' : ''} onClick={() => setActive(page.id)}>{page.title}</button>)}
           </div>
           <div class="actions">
+            <a class="github-link" href="https://github.com/Dec27-Lee/claude-hud-plus" target="_blank" rel="noreferrer" aria-label="打开 GitHub 仓库" title="GitHub 仓库">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2C6.48 2 2 6.59 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-1.05-.01-1.9-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.67.35-1.12.63-1.38-2.22-.26-4.55-1.14-4.55-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 5.98c.85 0 1.7.12 2.5.35 1.9-1.33 2.74-1.05 2.74-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.59.69.49A10.19 10.19 0 0 0 22 12.25C22 6.59 17.52 2 12 2Z" />
+              </svg>
+            </a>
+            <button class="theme-toggle" type="button" aria-pressed={uiTheme === 'light'} title={uiTheme === 'dark' ? '当前为深色模式，点击切换到明亮模式' : '当前为明亮模式，点击切换到深色模式'} onClick={() => setUiTheme(uiTheme === 'dark' ? 'light' : 'dark')}>
+              {uiTheme === 'dark'
+                ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.1 14.33a.75.75 0 0 0-.86-.17 7.05 7.05 0 0 1-9.4-9.4.75.75 0 0 0-.93-1.03 8.56 8.56 0 1 0 11.36 11.36.75.75 0 0 0-.17-.76Z" /></svg>
+                : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.25a.75.75 0 0 0 .75-.75V2a.75.75 0 0 0-1.5 0v1.5c0 .41.34.75.75.75Zm0 15.5a.75.75 0 0 0-.75.75V22a.75.75 0 0 0 1.5 0v-1.5a.75.75 0 0 0-.75-.75ZM4.25 12a.75.75 0 0 0-.75-.75H2a.75.75 0 0 0 0 1.5h1.5c.41 0 .75-.34.75-.75Zm17.75-.75h-1.5a.75.75 0 0 0 0 1.5H22a.75.75 0 0 0 0-1.5ZM6.52 5.46 5.46 4.4A.75.75 0 1 0 4.4 5.46l1.06 1.06a.75.75 0 0 0 1.06-1.06Zm12.02 12.02a.75.75 0 0 0-1.06 1.06l1.06 1.06a.75.75 0 1 0 1.06-1.06l-1.06-1.06Zm1.06-12.02a.75.75 0 1 0-1.06-1.06l-1.06 1.06a.75.75 0 1 0 1.06 1.06l1.06-1.06ZM5.46 17.48 4.4 18.54a.75.75 0 1 0 1.06 1.06l1.06-1.06a.75.75 0 1 0-1.06-1.06ZM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z" /></svg>}
+              {uiTheme === 'dark' ? '深色模式' : '明亮模式'}
+            </button>
             <button class="ghost" onClick={() => { setJsonText(JSON.stringify(draft, null, 2)); setJsonModalOpen(true); }}>查看 JSON</button>
           </div>
         </div>
@@ -745,6 +751,8 @@ function BuilderPage(props: {
 }) {
   const rows = currentRows(props.draft);
   const usedItems = new Set(rows.flat());
+  const [workspace, setWorkspace] = useState<BuilderWorkspace>('components');
+  const [colorQuery, setColorQuery] = useState('');
   const selectedMeta = props.selection ? props.rowItems[props.selection.item] : null;
   const selectedSections = props.selection ? sectionsForItem(props.selection.item, props.fields, props.draft, props.effectiveConfig) : [];
   const rowOverflow = props.fields.find(field => field.configPath === 'rowOverflow');
@@ -757,108 +765,429 @@ function BuilderPage(props: {
           <span class="eyebrow">实时预览</span>
           <h3>真实 HUD 输出</h3>
         </div>
-        <button class="ghost" onClick={() => props.refreshPreview()}>刷新预览</button>
+        <div class="preview-actions">
+          <button class="ghost" onClick={() => { setWorkspace('colors'); }}>调整颜色</button>
+          <button class="ghost" onClick={() => props.refreshPreview()}>刷新预览</button>
+        </div>
       </div>
       {props.previewHtml
         ? <div class="colored-preview" dangerouslySetInnerHTML={{ __html: props.previewHtml }} />
         : <div class="colored-preview"><pre class="ansi-preview">暂无预览</pre></div>}
     </section>
 
-    <div class="builder-grid">
-      <section class="panel palette-panel">
-        <PanelHeader title="组件库" />
-        <div class="panel-scroll">
-          {Object.entries(groupLabels).map(([group, label]) => {
-            const items = Object.entries(props.rowItems).filter(([key, item]) => item.group === group && !usedItems.has(key));
-            if (items.length === 0) return null;
-            return <div class="palette-group">
-              <h4>{label}</h4>
-              <div class="palette-list">
-                {items.map(([key, item]) => <button
-                  class="component-card"
-                  draggable
-                  onDragStart={event => event.dataTransfer?.setData('application/json', JSON.stringify({ item: key }))}
-                  onClick={() => props.setSelection(null)}
-                >
-                  <strong>{item.label}</strong>
-                  <span>{key}</span>
-                </button>)}
-              </div>
-            </div>;
-          })}
-        </div>
-      </section>
+    <div class="builder-workspace-bar">
+      <div class="builder-workspace-tabs" role="tablist" aria-label="布局编辑器工作区">
+        <button type="button" class={workspace === 'components' ? 'active' : ''} onClick={() => setWorkspace('components')}>组件配置</button>
+        <button type="button" class={workspace === 'colors' ? 'active' : ''} onClick={() => setWorkspace('colors')}>颜色配置</button>
+      </div>
+      <button class="primary builder-save-button" onClick={() => props.save()}>保存配置</button>
+    </div>
 
-      <section class="panel canvas-panel">
-        <div class="panel-header panel-header-actions">
-          <div>
-            <h3>行布局</h3>
-          </div>
-          <button class="primary save-in-canvas" onClick={() => props.save()}>保存配置</button>
-        </div>
-        <div class="panel-scroll">
-          <div class="quick-fields">
-            {[rowOverflow, maxWidth].filter(Boolean).map(field => <FieldControl field={field!} value={getFieldValue(props.draft, props.effectiveConfig, field!.configPath)} updateField={props.updateField} compact />)}
-          </div>
-          <div class="rows-canvas">
-            {rows.map((row, rowIndex) => <div
-              class="hud-row"
-              onDragOver={event => event.preventDefault()}
-              onDrop={event => props.dropIntoRow(event, rowIndex)}
-            >
-              <div class="row-head">
-                <span>第 {rowIndex + 1} 行</span>
-                <button class="text-button danger-text" onClick={() => props.removeRow(rowIndex)}>删除行</button>
-              </div>
-              <div class="row-dropzone">
-                {row.length === 0 && <div class="empty-row">拖入组件到这一行</div>}
-                {row.map((item, itemIndex) => {
-                  const meta = props.rowItems[item];
-                  const selected = props.selection?.rowIndex === rowIndex && props.selection.itemIndex === itemIndex;
-                  return <div
-                    class={selected ? 'row-chip selected' : 'row-chip'}
+    {workspace === 'components'
+      ? <div class="builder-grid">
+        <section class="panel palette-panel">
+          <PanelHeader title="组件库" />
+          <div class="panel-scroll">
+            {Object.entries(groupLabels).map(([group, label]) => {
+              const items = Object.entries(props.rowItems).filter(([key, item]) => item.group === group && !usedItems.has(key));
+              if (items.length === 0) return null;
+              return <div class="palette-group">
+                <h4>{label}</h4>
+                <div class="palette-list">
+                  {items.map(([key, item]) => <button
+                    class="component-card"
                     draggable
-                    onDragStart={event => event.dataTransfer?.setData('application/json', JSON.stringify({ item, fromRow: rowIndex, fromIndex: itemIndex }))}
-                    onDragOver={event => event.preventDefault()}
-                    onDrop={event => props.dropIntoRow(event, rowIndex, itemIndex)}
-                    onClick={() => props.setSelection({ rowIndex, itemIndex, item })}
+                    onDragStart={event => event.dataTransfer?.setData('application/json', JSON.stringify({ item: key }))}
+                    onClick={() => props.setSelection(null)}
                   >
-                    <span>{meta?.label ?? item}</span>
-                    <div class="chip-actions">
-                      <button onClick={event => { event.stopPropagation(); props.moveItem(rowIndex, itemIndex, -1); }}>←</button>
-                      <button onClick={event => { event.stopPropagation(); props.moveItem(rowIndex, itemIndex, 1); }}>→</button>
-                      <button onClick={event => { event.stopPropagation(); props.removeItem(rowIndex, itemIndex); }}>×</button>
-                    </div>
-                  </div>;
-                })}
-              </div>
-            </div>)}
-          </div>
-          <button class="add-row" onClick={() => props.addRow()}>+ 新增一行</button>
-        </div>
-      </section>
-
-      <section class="panel inspector-panel">
-        <PanelHeader title="组件详情" />
-        <div class="panel-scroll">
-          {!props.selection && <div class="empty-inspector">未选中组件。点击行布局中的组件查看详情。</div>}
-          {props.selection && selectedMeta && <div>
-            <div class="selected-title">
-              <strong>{selectedMeta.label}</strong>
-              <span>{groupLabels[selectedMeta.group] ?? selectedMeta.group}</span>
-            </div>
-            {selectedSections.length === 0
-              ? <div class="empty-inspector">这个组件没有可视化参数，可通过原始 JSON 调整。</div>
-              : <div class="inspector-sections">{selectedSections.map(section => <div class="inspector-section">
-                <div class="inspector-section-head">
-                  <strong>{section.title}</strong>
-                  {section.description && <p>{section.description}</p>}
+                    <strong>{item.label}</strong>
+                    <span>{key}</span>
+                  </button>)}
                 </div>
-                <div class="inspector-fields">{section.fields.map(field => <FieldControl field={field} value={getFieldValue(props.draft, props.effectiveConfig, field.configPath)} updateField={props.updateField} />)}</div>
-              </div>)}</div>}
-          </div>}
+              </div>;
+            })}
+          </div>
+        </section>
+
+        <section class="panel canvas-panel">
+          <PanelHeader title="行布局" />
+          <div class="panel-scroll">
+            <div class="quick-fields">
+              {[rowOverflow, maxWidth].filter(Boolean).map(field => <FieldControl field={field!} value={getFieldValue(props.draft, props.effectiveConfig, field!.configPath)} updateField={props.updateField} compact />)}
+            </div>
+            <div class="rows-canvas">
+              {rows.map((row, rowIndex) => <div
+                class="hud-row"
+                onDragOver={event => event.preventDefault()}
+                onDrop={event => props.dropIntoRow(event, rowIndex)}
+              >
+                <div class="row-head">
+                  <span>第 {rowIndex + 1} 行</span>
+                  <button class="text-button danger-text" onClick={() => props.removeRow(rowIndex)}>删除行</button>
+                </div>
+                <div class="row-dropzone">
+                  {row.length === 0 && <div class="empty-row">拖入组件到这一行</div>}
+                  {row.map((item, itemIndex) => {
+                    const meta = props.rowItems[item];
+                    const selected = props.selection?.rowIndex === rowIndex && props.selection.itemIndex === itemIndex;
+                    return <div
+                      class={selected ? 'row-chip selected' : 'row-chip'}
+                      draggable
+                      onDragStart={event => event.dataTransfer?.setData('application/json', JSON.stringify({ item, fromRow: rowIndex, fromIndex: itemIndex }))}
+                      onDragOver={event => event.preventDefault()}
+                      onDrop={event => props.dropIntoRow(event, rowIndex, itemIndex)}
+                      onClick={() => { props.setSelection({ rowIndex, itemIndex, item }); setWorkspace('components'); }}
+                    >
+                      <span>{meta?.label ?? item}</span>
+                      <div class="chip-actions">
+                        <button onClick={event => { event.stopPropagation(); props.moveItem(rowIndex, itemIndex, -1); }}>←</button>
+                        <button onClick={event => { event.stopPropagation(); props.moveItem(rowIndex, itemIndex, 1); }}>→</button>
+                        <button onClick={event => { event.stopPropagation(); props.removeItem(rowIndex, itemIndex); }}>×</button>
+                      </div>
+                    </div>;
+                  })}
+                </div>
+              </div>)}
+            </div>
+            <button class="add-row" onClick={() => props.addRow()}>+ 新增一行</button>
+          </div>
+        </section>
+
+        <section class="panel inspector-panel">
+          <PanelHeader title="组件详情" />
+          <div class="panel-scroll">
+            <ComponentInspector
+              selection={props.selection}
+              selectedMeta={selectedMeta}
+              selectedSections={selectedSections}
+              draft={props.draft}
+              effectiveConfig={props.effectiveConfig}
+              updateField={props.updateField}
+              openColors={() => { setWorkspace('colors'); }}
+            />
+          </div>
+        </section>
+      </div>
+      : <section class="panel color-workspace-panel">
+        <ColorWorkbench
+          fields={props.fields}
+          draft={props.draft}
+          effectiveConfig={props.effectiveConfig}
+          updateField={props.updateField}
+          selectedItem={props.selection?.item}
+          rowItems={props.rowItems}
+          query={colorQuery}
+          setQuery={setColorQuery}
+        />
+      </section>}
+  </div>;
+}
+
+function ComponentInspector(props: {
+  selection: SelectionState;
+  selectedMeta: RowItemMeta | null;
+  selectedSections: Array<{ title: string; description: string; fields: FieldSchema[] }>;
+  draft: JsonObject;
+  effectiveConfig: JsonObject;
+  updateField: (field: FieldSchema, value: unknown) => void;
+  openColors: () => void;
+}) {
+  if (!props.selection) {
+    return <div class="empty-inspector">未选中组件。点击行布局中的组件查看详情，或点击“调整颜色”进入颜色配置。</div>;
+  }
+  if (!props.selectedMeta) {
+    return <div class="empty-inspector">找不到这个组件的元信息。</div>;
+  }
+  return <div>
+    <div class="selected-title">
+      <strong>{props.selectedMeta.label}</strong>
+      <span>{groupLabels[props.selectedMeta.group] ?? props.selectedMeta.group}</span>
+    </div>
+    {props.selectedSections.length === 0
+      ? <div class="empty-inspector">这个组件没有可视化参数，可通过原始 JSON 调整。</div>
+      : <div class="inspector-sections">{props.selectedSections.map(section => <div class="inspector-section">
+        <div class="inspector-section-head">
+          <strong>{section.title}</strong>
+          {section.description && <p>{section.description}</p>}
         </div>
-      </section>
+        <div class="inspector-fields">{section.fields.map(field => <FieldControl field={field} value={getFieldValue(props.draft, props.effectiveConfig, field.configPath)} updateField={props.updateField} />)}</div>
+      </div>)}</div>}
+    <button class="color-context-button" onClick={props.openColors}>调整全局标题 / 数值 / 状态颜色</button>
+  </div>;
+}
+
+type ColorWorkbenchGroup = {
+  id: string;
+  label: string;
+  description: string;
+  paths: string[];
+  itemKeys?: string[];
+};
+
+const semanticColorGroup: ColorWorkbenchGroup = {
+  id: 'semantic',
+  label: '全局语义色',
+  description: '跨组件共享的标题、数值和状态颜色。',
+  paths: ['colors.labelTitle', 'colors.labelValue', 'colors.warning', 'colors.critical'],
+};
+
+const componentColorGroups: ColorWorkbenchGroup[] = [
+  {
+    id: 'model',
+    label: 'Model 组件',
+    description: '模型组件自己的显示色。',
+    paths: ['colors.model'],
+    itemKeys: ['model'],
+  },
+  {
+    id: 'project',
+    label: 'Project 组件',
+    description: '项目路径组件自己的显示色。',
+    paths: ['colors.project'],
+    itemKeys: ['project'],
+  },
+  {
+    id: 'git',
+    label: 'Git 组件',
+    description: 'Git 普通信息和分支信息的显示色。',
+    paths: ['colors.git', 'colors.gitBranch'],
+    itemKeys: ['git'],
+  },
+  {
+    id: 'context',
+    label: 'Context 组件',
+    description: '上下文进度相关颜色、进度条字符和上下文分段色带。',
+    paths: ['colors.context', 'colors.barFilled', 'colors.barEmpty', 'colors.contextBands'],
+    itemKeys: ['contextBar', 'contextValue'],
+  },
+  {
+    id: 'usage',
+    label: 'Usage / Memory 组件',
+    description: '用量与内存进度相关颜色、进度条字符和用量分段色带。',
+    paths: ['colors.usage', 'colors.usageWarning', 'colors.barFilled', 'colors.barEmpty', 'colors.usageBands'],
+    itemKeys: ['usage', 'memory'],
+  },
+  {
+    id: 'prompt-cache',
+    label: 'Prompt Cache 组件',
+    description: 'Prompt Cache 正常和警告状态显示色。',
+    paths: ['colors.context', 'colors.warning'],
+    itemKeys: ['promptCache'],
+  },
+  {
+    id: 'custom',
+    label: 'Custom 组件',
+    description: '自定义文本组件的显示色。',
+    paths: ['colors.custom'],
+    itemKeys: ['customLine'],
+  },
+];
+
+const colorWorkbenchGroups: ColorWorkbenchGroup[] = [semanticColorGroup, ...componentColorGroups];
+
+function matchesColorQuery(field: FieldSchema, query: string): boolean {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return true;
+  return [field.label, field.description ?? '', field.configPath, field.group]
+    .some(value => value.toLowerCase().includes(normalized));
+}
+
+type ColorBandEditorRow = {
+  min: string;
+  color: string;
+};
+
+function colorBandSummary(value: unknown): string {
+  if (Array.isArray(value)) return `${value.length} 条规则`;
+  return '0 条规则';
+}
+
+function bandRowsFromValue(value: unknown): ColorBandEditorRow[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(item => item && typeof item === 'object')
+    .map(item => {
+      const record = item as Record<string, unknown>;
+      return {
+        min: typeof record.min === 'number' ? String(record.min) : '',
+        color: typeof record.color === 'number' ? String(record.color) : typeof record.color === 'string' ? record.color : '',
+      };
+    });
+}
+
+function bandRowsToValue(rows: ColorBandEditorRow[]): Array<{ min: number; color: string | number }> {
+  return rows.flatMap(row => {
+    const min = Number(row.min);
+    const colorText = row.color.trim();
+    if (!Number.isFinite(min) || min < 0 || min > 100 || !colorText) return [];
+    const color = /^\d+$/.test(colorText) ? Number(colorText) : colorText;
+    return [{ min, color }];
+  });
+}
+
+function ColorBandEditor(props: {
+  field: FieldSchema;
+  value: unknown;
+  close: () => void;
+  updateField: (field: FieldSchema, value: unknown) => void;
+}) {
+  const [rows, setRows] = useState<ColorBandEditorRow[]>(() => bandRowsFromValue(props.value));
+  function updateRow(index: number, nextRow: ColorBandEditorRow) {
+    setRows(rows.map((row, rowIndex) => rowIndex === index ? nextRow : row));
+  }
+  function addRow() {
+    setRows([...rows, { min: '', color: '#38bdf8' }]);
+  }
+  function saveRows() {
+    props.updateField(props.field, bandRowsToValue(rows));
+    props.close();
+  }
+
+  const modal = <div class="modal-backdrop" onClick={props.close}>
+    <section class="modal color-band-modal" onClick={event => event.stopPropagation()}>
+      <div class="modal-head">
+        <div>
+          <h3>{props.field.label}</h3>
+          <p>按百分比阈值配置颜色分段。数值越高的分段会优先生效。</p>
+        </div>
+        <button class="text-button" onClick={props.close}>关闭</button>
+      </div>
+      <div class="color-band-table">
+        <div class="color-band-table-head">
+          <span>起始百分比</span>
+          <span>颜色</span>
+          <span>操作</span>
+        </div>
+        {rows.length === 0 && <div class="empty-inspector">暂无分段规则，点击下方按钮添加。</div>}
+        {rows.map((row, index) => {
+          const isHex = /^#[0-9a-fA-F]{6}$/.test(row.color);
+          return <div class="color-band-row">
+            <input class="input" type="number" min="0" max="100" value={row.min} placeholder="0-100" onInput={event => updateRow(index, { ...row, min: (event.currentTarget as HTMLInputElement).value })} />
+            <div class="color-row-control color-row-control-color">
+              <input type="color" value={isHex ? row.color : '#38bdf8'} onInput={event => updateRow(index, { ...row, color: (event.currentTarget as HTMLInputElement).value })} />
+              <input class="input" value={row.color} placeholder="cyan / #38bdf8 / 208" onInput={event => updateRow(index, { ...row, color: (event.currentTarget as HTMLInputElement).value })} />
+            </div>
+            <button class="text-button danger-text" onClick={() => setRows(rows.filter((_, rowIndex) => rowIndex !== index))}>删除</button>
+          </div>;
+        })}
+      </div>
+      <div class="modal-actions">
+        <button class="ghost" onClick={addRow}>+ 添加分段</button>
+        <button class="ghost" onClick={props.close}>取消</button>
+        <button class="primary" onClick={saveRows}>保存分段</button>
+      </div>
+    </section>
+  </div>;
+
+  return createPortal(modal, document.body);
+}
+
+function ColorConfigField(props: {
+  field: FieldSchema;
+  draft: JsonObject;
+  effectiveConfig: JsonObject;
+  updateField: (field: FieldSchema, value: unknown) => void;
+}) {
+  const [editorOpen, setEditorOpen] = useState(false);
+  const value = getFieldValue(props.draft, props.effectiveConfig, props.field.configPath);
+  const textValue = String(value ?? '');
+  const isHex = /^#[0-9a-fA-F]{6}$/.test(textValue);
+
+  if (props.field.ui === 'json') {
+    return <div class="color-field-row color-field-row-json" title={props.field.description}>
+      <div class="color-field-inline">
+        <div class="color-field-copy">
+          <strong>{props.field.label}</strong>
+          <span>{colorBandSummary(value)}</span>
+        </div>
+        <button type="button" class="color-band-toggle" onClick={() => setEditorOpen(true)}>编辑分段</button>
+      </div>
+      {editorOpen && <ColorBandEditor field={props.field} value={value} updateField={props.updateField} close={() => setEditorOpen(false)} />}
+    </div>;
+  }
+
+  const control = props.field.ui === 'color'
+    ? <div class="color-row-control color-row-control-color">
+      <input type="color" value={isHex ? textValue : '#38bdf8'} onInput={event => props.updateField(props.field, (event.currentTarget as HTMLInputElement).value)} />
+      <input class="input" value={textValue} placeholder="dim / cyan / #38bdf8 / 208" onInput={event => props.updateField(props.field, (event.currentTarget as HTMLInputElement).value)} />
+    </div>
+    : <input class="input" value={textValue} onInput={event => props.updateField(props.field, (event.currentTarget as HTMLInputElement).value)} />;
+
+  return <div class="color-field-row" title={props.field.description}>
+    <div class="color-field-copy">
+      <strong>{props.field.label}</strong>
+    </div>
+    {control}
+  </div>;
+}
+
+function ColorFieldList(props: {
+  fields: FieldSchema[];
+  draft: JsonObject;
+  effectiveConfig: JsonObject;
+  updateField: (field: FieldSchema, value: unknown) => void;
+}) {
+  if (props.fields.length === 0) {
+    return <div class="empty-inspector">没有匹配的颜色项。</div>;
+  }
+  return <div class="color-field-list">
+    {props.fields.map(field => <ColorConfigField field={field} draft={props.draft} effectiveConfig={props.effectiveConfig} updateField={props.updateField} />)}
+  </div>;
+}
+
+function fieldMapByPath(fields: FieldSchema[]): Map<string, FieldSchema> {
+  return new Map(fields.filter(field => field.configPath.startsWith('colors.')).map(field => [field.configPath, field]));
+}
+
+function colorGroupFields(group: ColorWorkbenchGroup, fieldsByPath: Map<string, FieldSchema>, query: string): FieldSchema[] {
+  const fields = group.paths.map(path => fieldsByPath.get(path)).filter((field): field is FieldSchema => Boolean(field));
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return fields;
+  const groupMatched = [group.label, group.description, group.id].some(value => value.toLowerCase().includes(normalized));
+  return groupMatched ? fields : fields.filter(field => matchesColorQuery(field, query));
+}
+
+function groupForSelectedItem(selectedItem: string | undefined): ColorWorkbenchGroup | null {
+  if (!selectedItem) return null;
+  return componentColorGroups.find(group => group.itemKeys?.includes(selectedItem)) ?? null;
+}
+
+function ColorWorkbench(props: {
+  fields: FieldSchema[];
+  draft: JsonObject;
+  effectiveConfig: JsonObject;
+  updateField: (field: FieldSchema, value: unknown) => void;
+  selectedItem?: string;
+  rowItems: Record<string, RowItemMeta>;
+  query: string;
+  setQuery: (query: string) => void;
+}) {
+  const [selectedOnly, setSelectedOnly] = useState(false);
+  const fieldsByPath = fieldMapByPath(props.fields);
+  const selectedGroup = groupForSelectedItem(props.selectedItem);
+  const selectedMeta = props.selectedItem ? props.rowItems[props.selectedItem] : null;
+  const query = props.query.trim();
+  const visibleGroups = selectedOnly && selectedGroup ? [selectedGroup] : colorWorkbenchGroups;
+  const groupsWithFields = visibleGroups
+    .map(group => ({ group, fields: colorGroupFields(group, fieldsByPath, query) }))
+    .filter(item => item.fields.length > 0);
+
+  return <div class="color-workbench">
+    <div class="color-workbench-tools">
+      <input class="input color-search" value={props.query} placeholder="搜索颜色项或组件，例如 Git / Context / 警告 / 分段" onInput={event => props.setQuery((event.currentTarget as HTMLInputElement).value)} />
+      <button type="button" class={selectedOnly ? 'color-filter active' : 'color-filter'} disabled={!selectedGroup} onClick={() => setSelectedOnly(!selectedOnly)}>
+        {selectedMeta ? `只看 ${selectedMeta.label}` : '先选组件'}
+      </button>
+    </div>
+    <div class="color-sections">
+      {groupsWithFields.map(({ group, fields }) => <section class={`${group.id === selectedGroup?.id ? 'color-section color-focus-section' : 'color-section'} color-section-${group.id}`} id={`color-section-${group.id}`}>
+        <div class="color-section-head">
+          <strong>{group.label}</strong>
+          {group.id !== 'semantic' && <span>{fields.length} 项</span>}
+        </div>
+        <ColorFieldList fields={fields} draft={props.draft} effectiveConfig={props.effectiveConfig} updateField={props.updateField} />
+      </section>)}
+      {groupsWithFields.length === 0 && <div class="empty-inspector">没有匹配的颜色配置。</div>}
     </div>
   </div>;
 }
@@ -869,6 +1198,7 @@ function PanelHeader(props: { title: string; description?: string }) {
 
 function FieldControl(props: { field: FieldSchema; value: unknown; updateField: (field: FieldSchema, value: unknown) => void; compact?: boolean }) {
   const { field, value } = props;
+  const [bandEditorOpen, setBandEditorOpen] = useState(false);
   let control = null;
   if (field.ui === 'switch') {
     const checked = Boolean(value);
@@ -883,8 +1213,14 @@ function FieldControl(props: { field: FieldSchema; value: unknown; updateField: 
     const textValue = String(value ?? '');
     const isHex = /^#[0-9a-fA-F]{6}$/.test(textValue);
     control = <div class="color-control">
-      <input class="input" value={textValue} placeholder="dim / cyan / #38bdf8 / 208" onInput={event => props.updateField(field, (event.currentTarget as HTMLInputElement).value)} />
       <input type="color" value={isHex ? textValue : '#38bdf8'} onInput={event => props.updateField(field, (event.currentTarget as HTMLInputElement).value)} />
+      <input class="input" value={textValue} placeholder="dim / cyan / #38bdf8 / 208" onInput={event => props.updateField(field, (event.currentTarget as HTMLInputElement).value)} />
+    </div>;
+  } else if (field.ui === 'json' && field.configPath.startsWith('colors.') && field.configPath.endsWith('Bands')) {
+    control = <div class="component-band-entry">
+      <span>{colorBandSummary(value)}</span>
+      <button type="button" class="color-band-toggle" onClick={() => setBandEditorOpen(true)}>编辑分段</button>
+      {bandEditorOpen && <ColorBandEditor field={field} value={value} updateField={props.updateField} close={() => setBandEditorOpen(false)} />}
     </div>;
   } else if (field.ui === 'json' || field.ui === 'row-builder') {
     control = <textarea value={JSON.stringify(value ?? null, null, 2)} onInput={event => props.updateField(field, (event.currentTarget as HTMLTextAreaElement).value)} />;
@@ -1100,47 +1436,20 @@ function createMarkdownRenderer(headings: MarkdownHeading[]): MarkdownIt {
 }
 
 function DocumentPage(props: { title: string; content: string }) {
-  const [copied, setCopied] = useState(false);
   const allHeadings = useMemo(() => extractMarkdownHeadings(props.content || ''), [props.content]);
   const headings = useMemo(() => allHeadings.filter(heading => heading.level <= 3).slice(0, 24), [allHeadings]);
   const markdown = useMemo(() => createMarkdownRenderer(allHeadings), [allHeadings]);
   const html = useMemo(() => markdown.render(props.content || ''), [markdown, props.content]);
-  const cards = headings
-    .filter(heading => heading.level === 2)
-    .slice(0, props.title === '更新日志' ? 8 : 6)
-    .map(heading => {
-      const match = /^\[?([^\]\s]+)\]?\s*-\s*(.+)$/.exec(heading.text);
-      return { ...heading, label: match?.[1] ?? heading.text, description: match?.[2] ?? '阅读这一节' };
-    });
-  async function copyPage() {
-    await navigator.clipboard?.writeText(props.content);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
-  }
   return <div class="doc-shell">
     <aside class="doc-sidebar">
       <div class="doc-kicker">文档导航</div>
       <h2>{props.title}</h2>
-      <div class="doc-actions">
-        <button class="ghost" onClick={() => void copyPage()}>{copied ? '已复制' : '复制页面'}</button>
-      </div>
       <nav class="doc-toc">
         {headings.map(heading => <a href={`#${heading.id}`} class={`toc-level-${heading.level}`}>{heading.text}</a>)}
       </nav>
     </aside>
     <article class="doc-content">
       {!props.content && <div class="doc-loading">正在加载文档...</div>}
-      {props.content && <div class="doc-hero">
-        <span>{props.title === '更新日志' ? '版本记录' : '使用指南'}</span>
-        <strong>{props.title}</strong>
-      </div>}
-      {cards.length > 0 && <div class="update-grid">
-        {cards.map(card => <a class="update-card" href={`#${card.id}`}>
-          <span>{props.title === '更新日志' ? card.label : '章节'}</span>
-          <strong>{card.text}</strong>
-          <small>{card.description}</small>
-        </a>)}
-      </div>}
       <div class="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
     </article>
   </div>;

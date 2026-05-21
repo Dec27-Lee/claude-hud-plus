@@ -34,6 +34,14 @@ export interface JsonDiffResult {
   afterText: string;
 }
 
+export type PreviewTheme = 'dark' | 'light';
+
+export interface ConfigPreviewRequest {
+  config?: unknown;
+  terminalWidth?: number | null;
+  previewTheme?: PreviewTheme;
+}
+
 export interface ConfigPreviewResult {
   lines: string[];
   text: string;
