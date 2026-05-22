@@ -85,7 +85,7 @@ export function getDiagnosticsReport() {
         checks.push(modernWidthProbe
             ? check('ok', {
                 id: 'wrapper-width-modern', category: 'terminal', scenarios: ['width', 'preview-differs'],
-                title: '终端宽度探测逻辑已更新', summary: 'wrapper 会从 COLUMNS、RawUI 和 Console 多来源探测宽度。',
+                title: '终端宽度探测逻辑已更新', summary: 'wrapper 会优先从 RawUI 和 Console 探测实时窗口宽度，再回退到 COLUMNS。',
                 details: [wrapperPath],
             })
             : check('warning', {

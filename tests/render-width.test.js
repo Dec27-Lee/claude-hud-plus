@@ -548,7 +548,7 @@ test('render does not strand a bare 5h continuation line in compact mode', () =>
   assert.ok(!lines.some(line => line.startsWith('5h ')), `did not expect a bare 5h continuation line: ${lines.join(' | ')}`);
 });
 
-test('render treats COLUMNS env as a hard override over stdout width', () => {
+test('render prefers live stdout width over stale COLUMNS env', () => {
   const ctx = baseContext();
   ctx.stdin.cwd = '/tmp/very-long-project-name-for-width-checking';
   const originalEnvColumns = process.env.COLUMNS;
@@ -565,8 +565,45 @@ test('render treats COLUMNS env as a hard override over stdout width', () => {
     process.env.COLUMNS = originalEnvColumns;
   }
 
-  assert.ok(lines.every(line => displayWidth(line) <= 10), 'COLUMNS override should be honored');
-  assert.ok(lines.length > 1, 'narrow env override should force wrapping');
+  assert.ok(lines.every(line => displayWidth(line) <= 30), 'live stdout width should be honored');
+  assert.ok(lines.some(line => displayWidth(line) > 10), 'stale narrow COLUMNS should not force wrapping');
+});
+
+test('activity auto mode expands when live terminal width is wider than stale COLUMNS', () => {
+  const ctx = baseContext();
+  ctx.config = mergeConfig({
+    rows: [['activity']],
+    rowOverflow: 'truncate',
+    activityLine: {
+      mode: 'auto',
+      maxWidthRatio: 0.9,
+      items: { tools: true, agents: false, todos: false, sessionTime: false },
+      warnings: { usage: false, memory: false, environment: false, promptCache: false },
+    },
+  });
+  ctx.transcript.tools = [
+    { name: 'Read', status: 'completed' },
+    { name: 'Edit', status: 'completed' },
+    { name: 'Bash', status: 'completed' },
+    { name: 'Grep', status: 'completed' },
+  ];
+  const originalEnvColumns = process.env.COLUMNS;
+  process.env.COLUMNS = '24';
+
+  let lines = [];
+  withTerminal(160, () => {
+    lines = captureRender(ctx);
+  });
+
+  if (originalEnvColumns === undefined) {
+    delete process.env.COLUMNS;
+  } else {
+    process.env.COLUMNS = originalEnvColumns;
+  }
+
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0].includes('Read') || lines[0].includes('Edit') || lines[0].includes('Bash'), `expected detailed activity line, got: ${lines[0]}`);
+  assert.ok(!lines[0].includes('Tools 4'), `did not expect summary activity line, got: ${lines[0]}`);
 });
 
 test('render does not split model/provider separator inside brackets', () => {

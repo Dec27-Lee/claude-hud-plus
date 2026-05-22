@@ -114,6 +114,9 @@ button.ghost { background: rgba(15, 23, 42, .74); color: #dbeafe; border: 1px so
 
 .status { margin: 12px 0 18px; padding: 12px 14px; border-radius: 16px; background: rgba(30, 64, 175, .30); border: 1px solid rgba(96, 165, 250, .20); color: #bfdbfe; white-space: pre-wrap; }
 .status.error { background: rgba(127, 29, 29, .34); border-color: rgba(248, 113, 113, .24); color: #fecaca; }
+.toast { position: fixed; right: 26px; bottom: 26px; z-index: 10001; max-width: min(420px, calc(100vw - 52px)); padding: 13px 16px; border-radius: 16px; white-space: pre-wrap; box-shadow: var(--shadow-hero); backdrop-filter: blur(16px); animation: toast-in .18s ease-out; }
+.toast.success { color: #bbf7d0; border: 1px solid rgba(34, 197, 94, .32); background: color-mix(in srgb, #14532d 72%, transparent); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
 .builder-page { display: grid; gap: 18px; }
 .builder-main .builder-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -132,7 +135,9 @@ button.ghost { background: rgba(15, 23, 42, .74); color: #dbeafe; border: 1px so
 .builder-workspace-tabs button { border: 0; border-radius: 12px; padding: 11px 16px; color: var(--text-soft); background: transparent; cursor: pointer; font-weight: 800; transition: .16s ease; }
 .builder-workspace-tabs button:hover { color: var(--text-strong); background: var(--surface-3); }
 .builder-workspace-tabs button.active { color: var(--text-strong); background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent-2) 14%, transparent)); box-shadow: inset 0 0 0 1px var(--border-accent); }
-.builder-save-button { min-height: 44px; padding-inline: 18px; white-space: nowrap; border-radius: 14px; box-shadow: 0 12px 28px color-mix(in srgb, var(--accent) 18%, transparent); }
+.builder-workspace-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.builder-restore-button, .builder-save-button { min-height: 44px; padding-inline: 18px; white-space: nowrap; border-radius: 14px; }
+.builder-save-button { box-shadow: 0 12px 28px color-mix(in srgb, var(--accent) 18%, transparent); }
 .builder-grid { display: grid; grid-template-columns: 280px minmax(460px, 1fr) 360px; gap: 18px; align-items: start; }
 .builder-main .builder-grid { flex: 1; min-height: 0; overflow: hidden; padding: 2px 4px 8px 0; align-items: stretch; }
 .panel { border: 1px solid rgba(148, 163, 184, .14); border-radius: 22px; background: rgba(15, 23, 42, .78); box-shadow: 0 18px 60px rgba(0,0,0,.18); backdrop-filter: blur(18px); padding: 18px; }
@@ -160,9 +165,10 @@ button.ghost { background: rgba(15, 23, 42, .74); color: #dbeafe; border: 1px so
 .empty-row { display: grid; place-items: center; width: 100%; min-height: 52px; border-radius: 14px; color: #64748b; background: rgba(15, 23, 42, .42); }
 .row-chip { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; min-width: 150px; border: 1px solid rgba(148, 163, 184, .18); border-radius: 16px; padding: 10px; background: linear-gradient(135deg, rgba(15, 23, 42, .92), rgba(30, 41, 59, .78)); cursor: pointer; transition: .16s ease; }
 .row-chip:hover, .row-chip.selected { border-color: rgba(56, 189, 248, .58); box-shadow: 0 0 0 3px rgba(56, 189, 248, .10); }
+.row-chip-copy { display: grid; gap: 3px; min-width: 0; }
 .row-chip span { color: #f8fafc; font-weight: 700; }
 .row-chip small { color: #7dd3fc; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; }
-.chip-actions { grid-column: 2; display: flex; gap: 4px; align-items: center; }
+.chip-actions { grid-column: 2; grid-row: 1; display: flex; gap: 4px; align-items: center; }
 .chip-actions button { width: 24px; height: 24px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, .16); color: #cbd5e1; background: rgba(2, 6, 23, .55); cursor: pointer; }
 .add-row { margin-top: 14px; width: 100%; border: 1px solid rgba(56, 189, 248, .28); border-radius: 16px; padding: 13px; color: #bae6fd; background: rgba(14, 165, 233, .10); cursor: pointer; }
 
@@ -477,7 +483,8 @@ button.primary { background: linear-gradient(135deg, var(--accent), var(--accent
   .builder-main .panel { display: block; overflow: visible; }
   .builder-main .panel-scroll { overflow: visible; padding-right: 0; }
   .builder-workspace-bar, .builder-workspace-tabs, .builder-grid, .two-column, .diagnostic-groups, .scenario-panel, .important-checks, .color-groups, .color-workbench-tools { grid-template-columns: 1fr; }
-  .builder-save-button { width: 100%; }
+  .builder-workspace-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .builder-restore-button, .builder-save-button { width: 100%; }
   .color-sections { grid-template-columns: 1fr; }
   .color-field-list { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
   .color-field-row { width: 100%; }

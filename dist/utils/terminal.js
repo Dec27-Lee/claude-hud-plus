@@ -3,9 +3,11 @@ function parsePositiveInteger(value) {
     const parsed = Number.parseInt(value ?? '', 10);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
-function parseEnvColumns() {
-    return parsePositiveInteger(process.env.CLAUDE_HUD_TERMINAL_WIDTH)
-        ?? parsePositiveInteger(process.env.COLUMNS);
+function parseHudTerminalWidth() {
+    return parsePositiveInteger(process.env.CLAUDE_HUD_TERMINAL_WIDTH);
+}
+function parseColumnsEnv() {
+    return parsePositiveInteger(process.env.COLUMNS);
 }
 function parseStreamColumns(columns) {
     return typeof columns === 'number' && Number.isFinite(columns) && columns > 0
@@ -15,14 +17,16 @@ function parseStreamColumns(columns) {
 export function getTerminalWidth(options = {}) {
     const { preferEnv = false, fallback = null } = options;
     if (preferEnv) {
-        return parseEnvColumns()
+        return parseHudTerminalWidth()
             ?? parseStreamColumns(process.stdout?.columns)
             ?? parseStreamColumns(process.stderr?.columns)
+            ?? parseColumnsEnv()
             ?? fallback;
     }
     return parseStreamColumns(process.stdout?.columns)
         ?? parseStreamColumns(process.stderr?.columns)
-        ?? parseEnvColumns()
+        ?? parseHudTerminalWidth()
+        ?? parseColumnsEnv()
         ?? fallback;
 }
 // Returns a progress bar width scaled to the current terminal width.

@@ -498,10 +498,20 @@ export function App() {
       });
       setDraft(nextDraft);
       setJsonText(JSON.stringify(nextDraft, null, 2));
-      setMessage(`已保存配置。\n${saved.diff.semantic.join('\n') || '没有语义变化。'}`);
       await reload();
+      setMessage(`已保存配置。\n${saved.diff.semantic.join('\n') || '没有语义变化。'}`);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : String(saveError));
+    }
+  }
+
+  async function restoreSavedConfig() {
+    try {
+      setError('');
+      await reload();
+      setMessage('已恢复为当前保存配置。');
+    } catch (restoreError) {
+      setError(restoreError instanceof Error ? restoreError.message : String(restoreError));
     }
   }
 
@@ -604,6 +614,12 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (!message || message === '已加载当前配置。') return;
+    const timer = window.setTimeout(() => setMessage(''), 3600);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+
+  useEffect(() => {
     document.documentElement.dataset.uiTheme = uiTheme;
     window.localStorage.setItem('claude-hud-plus-ui-theme', uiTheme);
     if (!previewHtml) return;
@@ -687,6 +703,7 @@ export function App() {
           </div>
         </div>
         {error && <div class="status error">{error}</div>}
+        {!error && message && message !== '已加载当前配置。' && <div class="toast success">{message}</div>}
 
         {active === 'builder' && <BuilderPage
           draft={draft}
@@ -703,6 +720,7 @@ export function App() {
           moveItem={moveItem}
           dropIntoRow={dropIntoRow}
           refreshPreview={() => refreshPreview()}
+          restoreSavedConfig={restoreSavedConfig}
           save={save}
         />}
         {active === 'diagnostics' && <DiagnosticsPage report={diagnostics} openJson={() => { setJsonText(JSON.stringify(draft, null, 2)); setJsonModalOpen(true); }} />}
@@ -747,6 +765,7 @@ function BuilderPage(props: {
   moveItem: (rowIndex: number, itemIndex: number, direction: -1 | 1) => void;
   dropIntoRow: (event: DragEvent, rowIndex: number, beforeIndex?: number) => void;
   refreshPreview: () => void;
+  restoreSavedConfig: () => void;
   save: () => void;
 }) {
   const rows = currentRows(props.draft);
@@ -780,7 +799,10 @@ function BuilderPage(props: {
         <button type="button" class={workspace === 'components' ? 'active' : ''} onClick={() => setWorkspace('components')}>组件配置</button>
         <button type="button" class={workspace === 'colors' ? 'active' : ''} onClick={() => setWorkspace('colors')}>颜色配置</button>
       </div>
-      <button class="primary builder-save-button" onClick={() => props.save()}>保存配置</button>
+      <div class="builder-workspace-actions">
+        <button class="ghost builder-restore-button" onClick={() => props.restoreSavedConfig()}>恢复配置</button>
+        <button class="primary builder-save-button" onClick={() => props.save()}>保存配置</button>
+      </div>
     </div>
 
     {workspace === 'components'
@@ -838,7 +860,10 @@ function BuilderPage(props: {
                       onDrop={event => props.dropIntoRow(event, rowIndex, itemIndex)}
                       onClick={() => { props.setSelection({ rowIndex, itemIndex, item }); setWorkspace('components'); }}
                     >
-                      <span>{meta?.label ?? item}</span>
+                      <div class="row-chip-copy">
+                        <span>{meta?.label ?? item}</span>
+                        <small>{item}</small>
+                      </div>
                       <div class="chip-actions">
                         <button onClick={event => { event.stopPropagation(); props.moveItem(rowIndex, itemIndex, -1); }}>←</button>
                         <button onClick={event => { event.stopPropagation(); props.moveItem(rowIndex, itemIndex, 1); }}>→</button>

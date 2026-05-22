@@ -93,10 +93,10 @@ describe('getAdaptiveBarWidth', () => {
     assert.equal(getAdaptiveBarWidth(), 6);
   });
 
-  test('keeps COLUMNS as compatibility fallback', () => {
+  test('prefers stream width over COLUMNS when both are available', () => {
     Object.defineProperty(process.stdout, 'columns', { value: 120, configurable: true });
     process.env.COLUMNS = '70';
-    assert.equal(getAdaptiveBarWidth(), 6);
+    assert.equal(getAdaptiveBarWidth(), 10);
   });
 
   test('falls back to COLUMNS env var when stdout.columns unavailable', () => {

@@ -206,19 +206,18 @@ function Get-PositiveInt($value) {
   return $null
 }
 
-$hudWidth = Get-PositiveInt $env:CLAUDE_HUD_TERMINAL_WIDTH
-if (-not $hudWidth) {
-  $terminalWidth = @(
-    (Get-PositiveInt $env:COLUMNS),
-    $(try { Get-PositiveInt $Host.UI.RawUI.WindowSize.Width } catch { $null }),
-    $(try { Get-PositiveInt ([Console]::WindowWidth) } catch { $null }),
-    $(try { Get-PositiveInt $Host.UI.RawUI.BufferSize.Width } catch { $null }),
-    $(try { Get-PositiveInt ([Console]::BufferWidth) } catch { $null })
-  ) | Where-Object { $_ } | Select-Object -First 1
+$terminalWidth = @(
+  $(try { Get-PositiveInt $Host.UI.RawUI.WindowSize.Width } catch { $null }),
+  $(try { Get-PositiveInt ([Console]::WindowWidth) } catch { $null }),
+  $(try { Get-PositiveInt $env:COLUMNS } catch { $null }),
+  $(try { Get-PositiveInt $Host.UI.RawUI.BufferSize.Width } catch { $null }),
+  $(try { Get-PositiveInt ([Console]::BufferWidth) } catch { $null }),
+  $(try { Get-PositiveInt $env:CLAUDE_HUD_TERMINAL_WIDTH } catch { $null })
+) | Where-Object { $_ } | Select-Object -First 1
 
-  if ($terminalWidth -gt 4) {
-    $hudWidth = $terminalWidth - 4
-  }
+$hudWidth = $null
+if ($terminalWidth -gt 4) {
+  $hudWidth = $terminalWidth - 4
 }
 if ($hudWidth) {
   $env:CLAUDE_HUD_TERMINAL_WIDTH = [string]$hudWidth

@@ -5,9 +5,12 @@ function parsePositiveInteger(value: string | undefined): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-function parseEnvColumns(): number | null {
-  return parsePositiveInteger(process.env.CLAUDE_HUD_TERMINAL_WIDTH)
-    ?? parsePositiveInteger(process.env.COLUMNS);
+function parseHudTerminalWidth(): number | null {
+  return parsePositiveInteger(process.env.CLAUDE_HUD_TERMINAL_WIDTH);
+}
+
+function parseColumnsEnv(): number | null {
+  return parsePositiveInteger(process.env.COLUMNS);
 }
 
 function parseStreamColumns(columns: unknown): number | null {
@@ -20,15 +23,17 @@ export function getTerminalWidth(options: { preferEnv?: boolean; fallback?: numb
   const { preferEnv = false, fallback = null } = options;
 
   if (preferEnv) {
-    return parseEnvColumns()
+    return parseHudTerminalWidth()
       ?? parseStreamColumns(process.stdout?.columns)
       ?? parseStreamColumns(process.stderr?.columns)
+      ?? parseColumnsEnv()
       ?? fallback;
   }
 
   return parseStreamColumns(process.stdout?.columns)
     ?? parseStreamColumns(process.stderr?.columns)
-    ?? parseEnvColumns()
+    ?? parseHudTerminalWidth()
+    ?? parseColumnsEnv()
     ?? fallback;
 }
 
