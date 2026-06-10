@@ -4,7 +4,8 @@ import * as path from 'node:path';
 import * as readline from 'readline';
 import { createHash } from 'node:crypto';
 import { getHudPluginDir } from './claude-config-dir.js';
-const TRANSCRIPT_CACHE_VERSION = 4;
+const TRANSCRIPT_CACHE_VERSION = 5;
+const TRANSCRIPT_CACHE_TAIL_BYTES = 4096;
 let createReadStreamImpl = fs.createReadStream;
 function normalizeTokenCount(value) {
     if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -93,7 +94,7 @@ function deserializeTranscriptData(data) {
         lastCompactPostTokens: typeof data.lastCompactPostTokens === 'number' ? data.lastCompactPostTokens : undefined,
     };
 }
-function readTranscriptCache(transcriptPath, state) {
+function readTranscriptCacheFile(transcriptPath) {
     try {
         const cachePath = getTranscriptCachePath(transcriptPath, os.homedir());
         const raw = fs.readFileSync(cachePath, 'utf8');
@@ -102,17 +103,55 @@ function readTranscriptCache(transcriptPath, state) {
             || !parsed.data
             || !parsed.transcriptPath
             || parsed.transcriptPath !== path.resolve(transcriptPath)
-            || parsed.transcriptState?.mtimeMs !== state.mtimeMs
-            || parsed.transcriptState?.size !== state.size) {
+            || !parsed.transcriptState) {
             return null;
         }
-        return deserializeTranscriptData(parsed.data);
+        return parsed;
     }
     catch {
         return null;
     }
 }
-function writeTranscriptCache(transcriptPath, state, data) {
+function hasSameTranscriptState(left, right) {
+    return left.mtimeMs === right.mtimeMs && left.size === right.size;
+}
+function readTranscriptTailFingerprint(transcriptPath, state) {
+    if (state.size <= 0) {
+        return undefined;
+    }
+    const length = Math.min(state.size, TRANSCRIPT_CACHE_TAIL_BYTES);
+    const start = state.size - length;
+    const buffer = Buffer.alloc(length);
+    let fd;
+    try {
+        fd = fs.openSync(transcriptPath, 'r');
+        const bytesRead = fs.readSync(fd, buffer, 0, length, start);
+        return createHash('sha256').update(buffer.subarray(0, bytesRead)).digest('hex');
+    }
+    catch {
+        return undefined;
+    }
+    finally {
+        if (fd !== undefined) {
+            try {
+                fs.closeSync(fd);
+            }
+            catch {
+                // Ignore close failures; a missing fingerprint only disables incremental reuse.
+            }
+        }
+    }
+}
+function canReuseTranscriptCacheIncrementally(transcriptPath, cache, state) {
+    if (cache.transcriptState.size <= 0
+        || cache.transcriptState.size >= state.size
+        || cache.transcriptState.mtimeMs > state.mtimeMs
+        || !cache.parserState?.tailFingerprint) {
+        return false;
+    }
+    return cache.parserState.tailFingerprint === readTranscriptTailFingerprint(transcriptPath, cache.transcriptState);
+}
+function writeTranscriptCache(transcriptPath, state, data, parserState) {
     try {
         const cachePath = getTranscriptCachePath(transcriptPath, os.homedir());
         fs.mkdirSync(path.dirname(cachePath), { recursive: true });
@@ -121,6 +160,10 @@ function writeTranscriptCache(transcriptPath, state, data) {
             transcriptPath: path.resolve(transcriptPath),
             transcriptState: state,
             data: serializeTranscriptData(data),
+            parserState: {
+                ...parserState,
+                tailFingerprint: readTranscriptTailFingerprint(transcriptPath, state),
+            },
         };
         fs.writeFileSync(cachePath, JSON.stringify(payload), { encoding: 'utf8', mode: 0o600 });
     }
@@ -129,7 +172,7 @@ function writeTranscriptCache(transcriptPath, state, data) {
     }
 }
 export async function parseTranscript(transcriptPath) {
-    const result = {
+    let result = {
         tools: [],
         agents: [],
         todos: [],
@@ -145,9 +188,9 @@ export async function parseTranscript(transcriptPath) {
     if (!transcriptState) {
         return result;
     }
-    const cached = readTranscriptCache(canonicalTranscriptPath, transcriptState);
-    if (cached) {
-        return cached;
+    const cached = readTranscriptCacheFile(canonicalTranscriptPath);
+    if (cached && hasSameTranscriptState(cached.transcriptState, transcriptState)) {
+        return deserializeTranscriptData(cached.data);
     }
     const toolMap = new Map();
     const agentMap = new Map();
@@ -158,15 +201,41 @@ export async function parseTranscript(transcriptPath) {
     let customTitle;
     let lastCompactBoundaryAt;
     let lastCompactPostTokens;
-    const sessionTokens = {
+    let sessionTokens = {
         inputTokens: 0,
         outputTokens: 0,
         cacheCreationTokens: 0,
         cacheReadTokens: 0,
     };
+    let streamStart = 0;
+    if (cached && canReuseTranscriptCacheIncrementally(canonicalTranscriptPath, cached, transcriptState)) {
+        result = deserializeTranscriptData(cached.data);
+        for (const tool of result.tools) {
+            toolMap.set(tool.id, { ...tool });
+        }
+        for (const agent of result.agents) {
+            agentMap.set(agent.id, { ...agent });
+        }
+        latestTodos = result.todos.map((todo) => ({ ...todo }));
+        for (const [taskId, index] of cached.parserState?.taskIdToIndex ?? []) {
+            if (typeof taskId === 'string' && Number.isInteger(index) && index >= 0 && index < latestTodos.length) {
+                taskIdToIndex.set(taskId, index);
+            }
+        }
+        latestSlug = cached.parserState?.latestSlug ?? result.sessionName;
+        customTitle = cached.parserState?.customTitle;
+        lastCompactBoundaryAt = result.lastCompactBoundaryAt;
+        lastCompactPostTokens = result.lastCompactPostTokens;
+        sessionTokens = result.sessionTokens
+            ? { ...result.sessionTokens }
+            : sessionTokens;
+        streamStart = cached.transcriptState.size;
+    }
     let parsedCleanly = false;
     try {
-        const fileStream = createReadStreamImpl(canonicalTranscriptPath);
+        const fileStream = streamStart > 0
+            ? createReadStreamImpl(canonicalTranscriptPath, { start: streamStart })
+            : createReadStreamImpl(canonicalTranscriptPath);
         const rl = readline.createInterface({
             input: fileStream,
             crlfDelay: Infinity,
@@ -253,7 +322,11 @@ export async function parseTranscript(transcriptPath) {
     result.lastCompactBoundaryAt = lastCompactBoundaryAt;
     result.lastCompactPostTokens = lastCompactPostTokens;
     if (parsedCleanly) {
-        writeTranscriptCache(canonicalTranscriptPath, transcriptState, result);
+        writeTranscriptCache(canonicalTranscriptPath, transcriptState, result, {
+            taskIdToIndex: Array.from(taskIdToIndex.entries()),
+            latestSlug,
+            customTitle,
+        });
     }
     return result;
 }

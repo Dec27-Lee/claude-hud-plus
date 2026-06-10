@@ -11,11 +11,13 @@ type StdinStream = Pick<NodeJS.ReadStream, 'setEncoding' | 'on' | 'off' | 'pause
 type ReadStdinOptions = {
   firstByteTimeoutMs?: number;
   idleTimeoutMs?: number;
+  totalTimeoutMs?: number;
   maxBytes?: number;
 };
 
-const DEFAULT_FIRST_BYTE_TIMEOUT_MS = 250;
-const DEFAULT_IDLE_TIMEOUT_MS = 30;
+const DEFAULT_FIRST_BYTE_TIMEOUT_MS = 1000;
+const DEFAULT_IDLE_TIMEOUT_MS = 150;
+const DEFAULT_TOTAL_TIMEOUT_MS = 2500;
 const DEFAULT_MAX_STDIN_BYTES = 256 * 1024;
 
 export async function readStdin(
@@ -28,6 +30,7 @@ export async function readStdin(
 
   const firstByteTimeoutMs = options.firstByteTimeoutMs ?? DEFAULT_FIRST_BYTE_TIMEOUT_MS;
   const idleTimeoutMs = options.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
+  const totalTimeoutMs = options.totalTimeoutMs ?? DEFAULT_TOTAL_TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_STDIN_BYTES;
 
   try {
@@ -42,6 +45,7 @@ export async function readStdin(
     let sawData = false;
     let firstByteTimer: ReturnType<typeof setTimeout> | undefined;
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    let totalTimer: ReturnType<typeof setTimeout> | undefined;
 
     const cleanup = (): void => {
       if (firstByteTimer) {
@@ -51,6 +55,10 @@ export async function readStdin(
       if (idleTimer) {
         clearTimeout(idleTimer);
         idleTimer = undefined;
+      }
+      if (totalTimer) {
+        clearTimeout(totalTimer);
+        totalTimer = undefined;
       }
       stream.off('data', onData);
       stream.off('end', onEnd);
@@ -88,7 +96,9 @@ export async function readStdin(
       }
       idleTimer = setTimeout(() => {
         const parsed = tryParse();
-        finish(parsed ?? null);
+        if (parsed !== undefined && parsed !== null) {
+          finish(parsed);
+        }
       }, idleTimeoutMs);
     };
 
@@ -106,7 +116,7 @@ export async function readStdin(
       }
 
       const parsed = tryParse();
-      if (parsed !== undefined) {
+      if (parsed !== undefined && parsed !== null) {
         finish(parsed);
         return;
       }
@@ -128,6 +138,11 @@ export async function readStdin(
         finish(null);
       }
     }, firstByteTimeoutMs);
+
+    totalTimer = setTimeout(() => {
+      const parsed = tryParse();
+      finish(parsed ?? null);
+    }, totalTimeoutMs);
 
     stream.on('data', onData);
     stream.on('end', onEnd);

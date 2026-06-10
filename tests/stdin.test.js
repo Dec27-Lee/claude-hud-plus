@@ -68,17 +68,57 @@ test('readStdin parses JSON split across multiple chunks', async () => {
   });
 });
 
+test('readStdin tolerates a delayed first byte within the timeout budget', async () => {
+  const stream = createPipe();
+  const resultPromise = readStdin(stream, {
+    firstByteTimeoutMs: 80,
+    idleTimeoutMs: 5,
+    totalTimeoutMs: 200,
+  });
+
+  await new Promise(resolve => setTimeout(resolve, 30));
+  stream.write('{"cwd":"/tmp/project"}');
+
+  const result = await resultPromise;
+  assert.deepEqual(result, { cwd: '/tmp/project' });
+});
+
+test('readStdin waits through idle gaps while JSON is still incomplete', async () => {
+  const stream = createPipe();
+  const resultPromise = readStdin(stream, {
+    firstByteTimeoutMs: 20,
+    idleTimeoutMs: 5,
+    totalTimeoutMs: 200,
+  });
+
+  stream.write('{"cwd":"/tmp/project",');
+  await new Promise(resolve => setTimeout(resolve, 30));
+  stream.write('"model":{"display_name":"Opus"}}');
+
+  const result = await resultPromise;
+  assert.deepEqual(result, {
+    cwd: '/tmp/project',
+    model: { display_name: 'Opus' },
+  });
+});
+
 test('readStdin returns null when a non-TTY stream never produces data', async () => {
   const stream = createPipe();
   const result = await readStdin(stream, { firstByteTimeoutMs: 10, idleTimeoutMs: 5 });
   assert.equal(result, null);
 });
 
-test('readStdin returns null when partial JSON goes idle', async () => {
+test('readStdin returns null for partial JSON after EOF', async () => {
   const stream = createPipe();
-  const resultPromise = readStdin(stream, { firstByteTimeoutMs: 20, idleTimeoutMs: 10 });
+  const resultPromise = readStdin(stream, {
+    firstByteTimeoutMs: 20,
+    idleTimeoutMs: 10,
+    totalTimeoutMs: 200,
+  });
 
   stream.write('{"cwd":"/tmp/project"');
+  await new Promise(resolve => setTimeout(resolve, 30));
+  stream.end();
 
   const result = await resultPromise;
   assert.equal(result, null);

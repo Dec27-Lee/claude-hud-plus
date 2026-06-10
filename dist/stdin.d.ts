@@ -6,6 +6,7 @@ type StdinStream = Pick<NodeJS.ReadStream, 'setEncoding' | 'on' | 'off' | 'pause
 type ReadStdinOptions = {
     firstByteTimeoutMs?: number;
     idleTimeoutMs?: number;
+    totalTimeoutMs?: number;
     maxBytes?: number;
 };
 export declare function readStdin(stream?: StdinStream, options?: ReadStdinOptions): Promise<StdinData | null>;

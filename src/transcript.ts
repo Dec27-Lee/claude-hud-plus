@@ -67,14 +67,23 @@ interface SerializedTranscriptData {
   lastCompactPostTokens?: number;
 }
 
+interface SerializedParserState {
+  taskIdToIndex?: Array<[string, number]>;
+  latestSlug?: string;
+  customTitle?: string;
+  tailFingerprint?: string;
+}
+
 interface TranscriptCacheFile {
   version?: number;
   transcriptPath: string;
   transcriptState: TranscriptFileState;
   data: SerializedTranscriptData;
+  parserState?: SerializedParserState;
 }
 
-const TRANSCRIPT_CACHE_VERSION = 4;
+const TRANSCRIPT_CACHE_VERSION = 5;
+const TRANSCRIPT_CACHE_TAIL_BYTES = 4096;
 
 let createReadStreamImpl: typeof fs.createReadStream = fs.createReadStream;
 
@@ -172,7 +181,7 @@ function deserializeTranscriptData(data: SerializedTranscriptData): TranscriptDa
   };
 }
 
-function readTranscriptCache(transcriptPath: string, state: TranscriptFileState): TranscriptData | null {
+function readTranscriptCacheFile(transcriptPath: string): TranscriptCacheFile | null {
   try {
     const cachePath = getTranscriptCachePath(transcriptPath, os.homedir());
     const raw = fs.readFileSync(cachePath, 'utf8');
@@ -182,19 +191,70 @@ function readTranscriptCache(transcriptPath: string, state: TranscriptFileState)
       || !parsed.data
       || !parsed.transcriptPath
       || parsed.transcriptPath !== path.resolve(transcriptPath)
-      || parsed.transcriptState?.mtimeMs !== state.mtimeMs
-      || parsed.transcriptState?.size !== state.size
+      || !parsed.transcriptState
     ) {
       return null;
     }
 
-    return deserializeTranscriptData(parsed.data);
+    return parsed;
   } catch {
     return null;
   }
 }
 
-function writeTranscriptCache(transcriptPath: string, state: TranscriptFileState, data: TranscriptData): void {
+function hasSameTranscriptState(left: TranscriptFileState, right: TranscriptFileState): boolean {
+  return left.mtimeMs === right.mtimeMs && left.size === right.size;
+}
+
+function readTranscriptTailFingerprint(transcriptPath: string, state: TranscriptFileState): string | undefined {
+  if (state.size <= 0) {
+    return undefined;
+  }
+
+  const length = Math.min(state.size, TRANSCRIPT_CACHE_TAIL_BYTES);
+  const start = state.size - length;
+  const buffer = Buffer.alloc(length);
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(transcriptPath, 'r');
+    const bytesRead = fs.readSync(fd, buffer, 0, length, start);
+    return createHash('sha256').update(buffer.subarray(0, bytesRead)).digest('hex');
+  } catch {
+    return undefined;
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Ignore close failures; a missing fingerprint only disables incremental reuse.
+      }
+    }
+  }
+}
+
+function canReuseTranscriptCacheIncrementally(
+  transcriptPath: string,
+  cache: TranscriptCacheFile,
+  state: TranscriptFileState,
+): boolean {
+  if (
+    cache.transcriptState.size <= 0
+    || cache.transcriptState.size >= state.size
+    || cache.transcriptState.mtimeMs > state.mtimeMs
+    || !cache.parserState?.tailFingerprint
+  ) {
+    return false;
+  }
+
+  return cache.parserState.tailFingerprint === readTranscriptTailFingerprint(transcriptPath, cache.transcriptState);
+}
+
+function writeTranscriptCache(
+  transcriptPath: string,
+  state: TranscriptFileState,
+  data: TranscriptData,
+  parserState: SerializedParserState,
+): void {
   try {
     const cachePath = getTranscriptCachePath(transcriptPath, os.homedir());
     fs.mkdirSync(path.dirname(cachePath), { recursive: true });
@@ -203,6 +263,10 @@ function writeTranscriptCache(transcriptPath: string, state: TranscriptFileState
       transcriptPath: path.resolve(transcriptPath),
       transcriptState: state,
       data: serializeTranscriptData(data),
+      parserState: {
+        ...parserState,
+        tailFingerprint: readTranscriptTailFingerprint(transcriptPath, state),
+      },
     };
     fs.writeFileSync(cachePath, JSON.stringify(payload), { encoding: 'utf8', mode: 0o600 });
   } catch {
@@ -211,7 +275,7 @@ function writeTranscriptCache(transcriptPath: string, state: TranscriptFileState
 }
 
 export async function parseTranscript(transcriptPath: string): Promise<TranscriptData> {
-  const result: TranscriptData = {
+  let result: TranscriptData = {
     tools: [],
     agents: [],
     todos: [],
@@ -231,9 +295,9 @@ export async function parseTranscript(transcriptPath: string): Promise<Transcrip
     return result;
   }
 
-  const cached = readTranscriptCache(canonicalTranscriptPath, transcriptState);
-  if (cached) {
-    return cached;
+  const cached = readTranscriptCacheFile(canonicalTranscriptPath);
+  if (cached && hasSameTranscriptState(cached.transcriptState, transcriptState)) {
+    return deserializeTranscriptData(cached.data);
   }
 
   const toolMap = new Map<string, ToolEntry>();
@@ -245,17 +309,44 @@ export async function parseTranscript(transcriptPath: string): Promise<Transcrip
   let customTitle: string | undefined;
   let lastCompactBoundaryAt: Date | undefined;
   let lastCompactPostTokens: number | undefined;
-  const sessionTokens: SessionTokenUsage = {
+  let sessionTokens: SessionTokenUsage = {
     inputTokens: 0,
     outputTokens: 0,
     cacheCreationTokens: 0,
     cacheReadTokens: 0,
   };
+  let streamStart = 0;
+
+  if (cached && canReuseTranscriptCacheIncrementally(canonicalTranscriptPath, cached, transcriptState)) {
+    result = deserializeTranscriptData(cached.data);
+    for (const tool of result.tools) {
+      toolMap.set(tool.id, { ...tool });
+    }
+    for (const agent of result.agents) {
+      agentMap.set(agent.id, { ...agent });
+    }
+    latestTodos = result.todos.map((todo) => ({ ...todo }));
+    for (const [taskId, index] of cached.parserState?.taskIdToIndex ?? []) {
+      if (typeof taskId === 'string' && Number.isInteger(index) && index >= 0 && index < latestTodos.length) {
+        taskIdToIndex.set(taskId, index);
+      }
+    }
+    latestSlug = cached.parserState?.latestSlug ?? result.sessionName;
+    customTitle = cached.parserState?.customTitle;
+    lastCompactBoundaryAt = result.lastCompactBoundaryAt;
+    lastCompactPostTokens = result.lastCompactPostTokens;
+    sessionTokens = result.sessionTokens
+      ? { ...result.sessionTokens }
+      : sessionTokens;
+    streamStart = cached.transcriptState.size;
+  }
 
   let parsedCleanly = false;
 
   try {
-    const fileStream = createReadStreamImpl(canonicalTranscriptPath);
+    const fileStream = streamStart > 0
+      ? createReadStreamImpl(canonicalTranscriptPath, { start: streamStart })
+      : createReadStreamImpl(canonicalTranscriptPath);
     const rl = readline.createInterface({
       input: fileStream,
       crlfDelay: Infinity,
@@ -342,7 +433,11 @@ export async function parseTranscript(transcriptPath: string): Promise<Transcrip
   result.lastCompactBoundaryAt = lastCompactBoundaryAt;
   result.lastCompactPostTokens = lastCompactPostTokens;
   if (parsedCleanly) {
-    writeTranscriptCache(canonicalTranscriptPath, transcriptState, result);
+    writeTranscriptCache(canonicalTranscriptPath, transcriptState, result, {
+      taskIdToIndex: Array.from(taskIdToIndex.entries()),
+      latestSlug,
+      customTitle,
+    });
   }
 
   return result;

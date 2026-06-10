@@ -1,8 +1,9 @@
 import { AUTOCOMPACT_BUFFER_PERCENT } from './constants.js';
 import { applyContextWindowSizeOverride } from './plus/context-window-override.js';
 import { getRouterModelInfo } from './plus/router-model.js';
-const DEFAULT_FIRST_BYTE_TIMEOUT_MS = 250;
-const DEFAULT_IDLE_TIMEOUT_MS = 30;
+const DEFAULT_FIRST_BYTE_TIMEOUT_MS = 1000;
+const DEFAULT_IDLE_TIMEOUT_MS = 150;
+const DEFAULT_TOTAL_TIMEOUT_MS = 2500;
 const DEFAULT_MAX_STDIN_BYTES = 256 * 1024;
 export async function readStdin(stream = process.stdin, options = {}) {
     if (stream.isTTY) {
@@ -10,6 +11,7 @@ export async function readStdin(stream = process.stdin, options = {}) {
     }
     const firstByteTimeoutMs = options.firstByteTimeoutMs ?? DEFAULT_FIRST_BYTE_TIMEOUT_MS;
     const idleTimeoutMs = options.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
+    const totalTimeoutMs = options.totalTimeoutMs ?? DEFAULT_TOTAL_TIMEOUT_MS;
     const maxBytes = options.maxBytes ?? DEFAULT_MAX_STDIN_BYTES;
     try {
         stream.setEncoding('utf8');
@@ -23,6 +25,7 @@ export async function readStdin(stream = process.stdin, options = {}) {
         let sawData = false;
         let firstByteTimer;
         let idleTimer;
+        let totalTimer;
         const cleanup = () => {
             if (firstByteTimer) {
                 clearTimeout(firstByteTimer);
@@ -31,6 +34,10 @@ export async function readStdin(stream = process.stdin, options = {}) {
             if (idleTimer) {
                 clearTimeout(idleTimer);
                 idleTimer = undefined;
+            }
+            if (totalTimer) {
+                clearTimeout(totalTimer);
+                totalTimer = undefined;
             }
             stream.off('data', onData);
             stream.off('end', onEnd);
@@ -65,7 +72,9 @@ export async function readStdin(stream = process.stdin, options = {}) {
             }
             idleTimer = setTimeout(() => {
                 const parsed = tryParse();
-                finish(parsed ?? null);
+                if (parsed !== undefined && parsed !== null) {
+                    finish(parsed);
+                }
             }, idleTimeoutMs);
         };
         const onData = (chunk) => {
@@ -80,7 +89,7 @@ export async function readStdin(stream = process.stdin, options = {}) {
                 return;
             }
             const parsed = tryParse();
-            if (parsed !== undefined) {
+            if (parsed !== undefined && parsed !== null) {
                 finish(parsed);
                 return;
             }
@@ -98,6 +107,10 @@ export async function readStdin(stream = process.stdin, options = {}) {
                 finish(null);
             }
         }, firstByteTimeoutMs);
+        totalTimer = setTimeout(() => {
+            const parsed = tryParse();
+            finish(parsed ?? null);
+        }, totalTimeoutMs);
         stream.on('data', onData);
         stream.on('end', onEnd);
         stream.on('error', onError);

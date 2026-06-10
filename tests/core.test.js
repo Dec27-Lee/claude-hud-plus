@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
+import { appendFile, mkdtemp, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -1261,6 +1261,60 @@ test('parseTranscript reuses cached data when transcript state is unchanged', as
     assert.equal(second.tools.length, 1);
     assert.equal(second.tools[0].target, '/tmp/original.txt');
   } finally {
+    restoreEnvVar('CLAUDE_CONFIG_DIR', originalConfigDir);
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('parseTranscript incrementally reads appended transcript data from cached offset', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'claude-hud-transcript-cache-'));
+  const configDir = path.join(dir, '.claude-test');
+  const transcriptPath = path.join(dir, 'cache-append.jsonl');
+  const originalConfigDir = process.env.CLAUDE_CONFIG_DIR;
+  const streamStarts = [];
+  const initialLine = `${JSON.stringify({
+    type: 'assistant',
+    timestamp: '2024-01-01T00:00:00.000Z',
+    message: {
+      usage: { input_tokens: 100, output_tokens: 10 },
+      content: [{ type: 'tool_use', id: 'tool-1', name: 'Read', input: { path: '/tmp/original.txt' } }],
+    },
+  })}\n`;
+  const appendedLine = `${JSON.stringify({
+    type: 'assistant',
+    timestamp: '2024-01-01T00:01:00.000Z',
+    message: {
+      usage: { input_tokens: 50, output_tokens: 5 },
+      content: [{ type: 'tool_use', id: 'tool-2', name: 'Read', input: { path: '/tmp/appended.txt' } }],
+    },
+  })}\n`;
+
+  process.env.CLAUDE_CONFIG_DIR = configDir;
+  await writeFile(transcriptPath, initialLine, 'utf8');
+  _setCreateReadStreamForTests((file, options) => {
+    streamStarts.push(options && typeof options === 'object' && 'start' in options ? options.start ?? 0 : 0);
+    return fs.createReadStream(file, options);
+  });
+
+  try {
+    const first = await parseTranscript(transcriptPath);
+    assert.equal(first.tools.length, 1);
+    assert.equal(first.tools[0].target, '/tmp/original.txt');
+
+    await appendFile(transcriptPath, appendedLine, 'utf8');
+
+    const second = await parseTranscript(transcriptPath);
+    assert.deepEqual(second.tools.map((tool) => tool.target), ['/tmp/original.txt', '/tmp/appended.txt']);
+    assert.deepEqual(second.sessionTokens, {
+      inputTokens: 150,
+      outputTokens: 15,
+      cacheCreationTokens: 0,
+      cacheReadTokens: 0,
+    });
+    assert.equal(streamStarts[0], 0);
+    assert.equal(streamStarts[1], Buffer.byteLength(initialLine, 'utf8'));
+  } finally {
+    _setCreateReadStreamForTests(null);
     restoreEnvVar('CLAUDE_CONFIG_DIR', originalConfigDir);
     await rm(dir, { recursive: true, force: true });
   }

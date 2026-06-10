@@ -2,6 +2,18 @@
 
 本文件记录 Claude HUD Plus 的重要变更。
 
+## [0.2.5] - 2026-06-10
+
+### 已修复
+
+- 修复 Windows 长会话中 statusLine 偶发停在 `[claude-hud-plus] Initializing...` 后无法恢复的问题；PowerShell wrapper 不再预读 stdin 后二次管道转发，而是让 Node 直接继承 Claude Code 的原始 stdin。
+- 放宽 stdin 读取时序并增加总超时保护，避免首字节短暂迟到或 JSON 分块 idle 间隔导致误判为无输入。
+- 将 transcript cache 升级为 append 场景下的增量解析，避免长会话每次刷新都全量重扫 JSONL transcript，降低 statusLine 被取消或卡住的概率。
+
+### 已测试
+
+- 新增 stdin 延迟首字节、分块 idle 和 transcript append 增量缓存回归测试。
+
 ## [0.2.4] - 2026-05-22
 
 ### 已变更

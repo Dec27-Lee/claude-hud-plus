@@ -229,16 +229,11 @@ if (-not (Test-Path $entry)) {
   exit 1
 }
 
-$stdin = [Console]::In.ReadToEnd()
-if ($stdin.Length -gt 0) {
-  $stdin | & node $entry
-} else {
-  & node $entry
-}
+& node $entry
 exit $LASTEXITCODE
 ```
 
-注意：不要删掉 stdin 透传逻辑。Claude Code 的 statusLine 会通过 stdin 传 JSON，wrapper 必须把 stdin 传给 `node dist/index.js`。
+注意：不要在 wrapper 中用 `[Console]::In.ReadToEnd()` 预读 stdin 后再二次管道转发。Claude Code 的 statusLine 会通过 stdin 传 JSON，wrapper 只需要直接启动 `node dist/index.js`，让 Node 继承原始 stdin；这样可以避免 Windows PowerShell 管道在长会话/高频刷新时偶发吞掉或延迟 stdin。
 
 statusLine 命令使用：
 
