@@ -168,6 +168,7 @@ allowed-tools: Read, Write, AskUserQuestion, Bash
 | 会话 Token | `display.showSessionTokens` |
 | 费用 | `display.showCost` |
 | Claude Code 版本 | `display.showClaudeCodeVersion` |
+| 思考强度 | `display.showEffortLevel` |
 | 输出风格 | `display.showOutputStyle` |
 | 供应商标签 | `display.showProvider` / `display.providerName` |
 | 压缩次数 | `display.showCompactions`（需要 `rows` 包含 `compactions`） |

@@ -1,11 +1,5 @@
 import { execFileSync } from 'node:child_process';
-const KNOWN_SYMBOLS = {
-    low: '○',
-    medium: '◔',
-    high: '◑',
-    xhigh: '◕',
-    max: '●',
-};
+const EFFORT_SYMBOL = '✶';
 /**
  * Resolve the current session's effort level.
  *
@@ -32,20 +26,21 @@ export function resolveEffortLevel(stdinEffort) {
 }
 function extractEffortString(value) {
     if (typeof value === 'string') {
-        return value.length > 0 ? value : null;
+        const trimmed = value.trim();
+        return trimmed.length > 0 ? trimmed : null;
     }
     if (value && typeof value === 'object' && !Array.isArray(value)) {
         const level = value.level;
-        if (typeof level === 'string' && level.length > 0) {
-            return level;
+        if (typeof level === 'string') {
+            const trimmed = level.trim();
+            return trimmed.length > 0 ? trimmed : null;
         }
     }
     return null;
 }
 function formatEffort(level) {
     const normalized = level.toLowerCase().trim();
-    const symbol = KNOWN_SYMBOLS[normalized] ?? '';
-    return { level: normalized, symbol };
+    return { level: normalized, symbol: EFFORT_SYMBOL };
 }
 function readParentProcessEffort() {
     if (process.platform === 'win32') {

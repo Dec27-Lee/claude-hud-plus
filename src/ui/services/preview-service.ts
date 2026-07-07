@@ -215,7 +215,7 @@ export function createPreviewContext(config: HudConfig, overrides?: { stdin?: Pa
     outputStyle: 'default',
     claudeCodeVersion: '2.x',
     effortLevel: 'max',
-    effortSymbol: 'MAX',
+    effortSymbol: '✶',
   };
 }
 

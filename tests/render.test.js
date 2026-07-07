@@ -297,6 +297,42 @@ test('renderSessionLine sanitizes provider labels before terminal output', () =>
   assert.equal(line.includes('‮'), false);
 });
 
+test('renderSessionLine appends effort inside the model badge when enabled', () => {
+  const ctx = baseContext();
+  ctx.config.display.showEffortLevel = true;
+  ctx.effortLevel = 'high';
+  ctx.effortSymbol = '✶';
+
+  const line = stripAnsi(renderSessionLine(ctx));
+
+  assert.ok(line.includes('[Opus ✶ high]'), `expected effort inside model badge, got: ${line}`);
+});
+
+test('renderSessionLine keeps effort next to the model with a provider prefix', () => {
+  const ctx = baseContext();
+  ctx.config.display.showProvider = true;
+  ctx.config.display.providerName = 'CCR';
+  ctx.config.display.showEffortLevel = true;
+  ctx.effortLevel = 'xhigh';
+  ctx.effortSymbol = '✶';
+
+  const line = stripAnsi(renderSessionLine(ctx));
+
+  assert.ok(line.includes('[CCR | Opus ✶ xhigh]'), `expected provider prefix and effort badge, got: ${line}`);
+});
+
+test('renderSessionLine hides effort when disabled', () => {
+  const ctx = baseContext();
+  ctx.config.display.showEffortLevel = false;
+  ctx.effortLevel = 'high';
+  ctx.effortSymbol = '✶';
+
+  const line = stripAnsi(renderSessionLine(ctx));
+
+  assert.ok(line.includes('[Opus]'), `expected model badge without effort, got: ${line}`);
+  assert.equal(line.includes('✶ high'), false);
+});
+
 test('render rows layout renders compaction count row when enabled', () => {
   const ctx = baseContext();
   ctx.config = mergeConfig({

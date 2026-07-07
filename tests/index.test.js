@@ -236,6 +236,24 @@ test("main executes the happy path", async () => {
   assert.equal(renderedContext?.outputStyle, "tech-leader");
 });
 
+test("main resolves stdin effort for model badge display by default", async () => {
+  let renderedContext;
+
+  await main({
+    readStdin: async () => makeStdin({ effort: { level: "HIGH" } }),
+    parseTranscript: async () => makeTranscript(),
+    countConfigs: async () => makeCounts(),
+    loadConfig: async () => makeConfig(),
+    getGitStatus: async () => null,
+    render: (ctx) => {
+      renderedContext = ctx;
+    },
+  });
+
+  assert.equal(renderedContext?.effortLevel, "high");
+  assert.equal(renderedContext?.effortSymbol, "✶");
+});
+
 test("main passes compact transcript metadata to context fallback", async () => {
   const stdin = makeStdin({ transcript_path: "/tmp/session.jsonl" });
   const boundary = new Date("2026-04-24T03:00:00.000Z");

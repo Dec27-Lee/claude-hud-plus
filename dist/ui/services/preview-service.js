@@ -201,7 +201,7 @@ export function createPreviewContext(config, overrides) {
         outputStyle: 'default',
         claudeCodeVersion: '2.x',
         effortLevel: 'max',
-        effortSymbol: 'MAX',
+        effortSymbol: '✶',
     };
 }
 export function renderPreview(input) {

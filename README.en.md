@@ -211,7 +211,8 @@ Chinese HUD labels are available as an explicit opt-in. English stays the defaul
 | `gitStatus.showFileStats` | boolean | false | Show file change counts `!M +A ✘D ?U` |
 | `gitStatus.branchOverflow` | `truncate` \| `wrap` | `truncate` | Keep current truncation behavior or let the git block wrap onto its own line boundary when possible |
 | `display.showModel` | boolean | true | Show model name `[Opus]` |
-| `display.showProvider` | boolean | false | Put the provider label before the model, for example `[Bedrock | Opus]` or `[openrouter | gpt-5.5]` |
+| `display.showEffortLevel` | boolean | true | Show the current thinking effort inside the model badge, for example `[gpt-5.5 ✶ high]` |
+| `display.showProvider` | boolean | false | Put the provider label before the model, for example `[Bedrock | Opus]` or `[openrouter | gpt-5.5 ✶ high]` |
 | `display.providerName` | string | `""` | Manual provider label; when empty, HUD uses detected Bedrock / Vertex / Enterprise / CCR provider values |
 | `display.modelFormat` | `full` \| `compact` \| `short` | `full` | Controls Claude model-name trimming; custom router IDs may remain unchanged |
 | `display.modelOverride` | string | `""` | Force a fixed model name; useful when CCR/custom router names need a stable display override |

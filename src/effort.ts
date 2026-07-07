@@ -5,13 +5,7 @@ export interface EffortInfo {
   symbol: string;
 }
 
-const KNOWN_SYMBOLS: Record<string, string> = {
-  low: '○',
-  medium: '◔',
-  high: '◑',
-  xhigh: '◕',
-  max: '●',
-};
+const EFFORT_SYMBOL = '✶';
 
 /**
  * Shape of the effort field in Claude Code stdin JSON.
@@ -59,12 +53,14 @@ export function resolveEffortLevel(
 
 function extractEffortString(value: unknown): string | null {
   if (typeof value === 'string') {
-    return value.length > 0 ? value : null;
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
   }
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     const level = (value as { level?: unknown }).level;
-    if (typeof level === 'string' && level.length > 0) {
-      return level;
+    if (typeof level === 'string') {
+      const trimmed = level.trim();
+      return trimmed.length > 0 ? trimmed : null;
     }
   }
   return null;
@@ -72,8 +68,7 @@ function extractEffortString(value: unknown): string | null {
 
 function formatEffort(level: string): EffortInfo {
   const normalized = level.toLowerCase().trim();
-  const symbol = KNOWN_SYMBOLS[normalized] ?? '';
-  return { level: normalized, symbol };
+  return { level: normalized, symbol: EFFORT_SYMBOL };
 }
 
 function readParentProcessEffort(): string | null {

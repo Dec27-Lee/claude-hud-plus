@@ -2,6 +2,17 @@
 
 本文件记录 Claude HUD Plus 的重要变更。
 
+## [0.3.1] - 2026-07-07
+
+### 已变更
+
+- 模型徽章默认展示 Claude Code stdin 中的 effort 思考强度，格式为 `[模型 ✶ high]`，可通过 `display.showEffortLevel` 关闭。
+
+### 已测试
+
+- 完整通过 `npm test`：661 项测试，660 项通过，1 项按平台跳过。
+- 通过 CLI 冒烟验证：stdin `effort.level = high` 时输出 `[gpt-5.5[1m] ✶ high]`。
+
 ## [0.3.0] - 2026-07-07
 
 ### 已新增

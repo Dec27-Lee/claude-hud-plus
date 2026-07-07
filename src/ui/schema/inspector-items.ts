@@ -12,7 +12,7 @@ export const USAGE_DETAIL_FIELD_PATHS = [
 ] as const;
 
 export const ITEM_CONFIG_PATHS: Record<string, readonly string[]> = {
-  model: ['display.modelFormat', 'display.showProvider', 'display.providerName', 'display.modelOverride'],
+  model: ['display.modelFormat', 'display.showEffortLevel', 'display.showProvider', 'display.providerName', 'display.modelOverride'],
   contextBar: ['display.autocompactBuffer', 'display.contextWarningThreshold', 'display.contextCriticalThreshold'],
   contextValue: ['display.contextValue', 'display.autocompactBuffer', 'display.contextWarningThreshold', 'display.contextCriticalThreshold'],
   project: ['pathLevels'],
@@ -98,7 +98,6 @@ export const RAW_JSON_ONLY_FIELD_PATHS = [
   'display.showSpeed',
   'display.showSessionName',
   'display.showClaudeCodeVersion',
-  'display.showEffortLevel',
   'display.mergeGroups',
 ] as const;
 

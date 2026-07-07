@@ -63,6 +63,8 @@ test('loadConfig returns valid config structure', async () => {
   assert.equal(typeof config.display.showTodos, 'boolean');
   assert.equal(typeof config.display.showSessionName, 'boolean');
   assert.equal(typeof config.display.showClaudeCodeVersion, 'boolean');
+  assert.equal(typeof config.display.showEffortLevel, 'boolean');
+  assert.equal(config.display.showEffortLevel, true, 'showEffortLevel should default to true');
   assert.equal(typeof config.display.showMemoryUsage, 'boolean');
   assert.equal(typeof config.display.showPromptCache, 'boolean');
   assert.equal(typeof config.display.promptCacheTtlSeconds, 'number');

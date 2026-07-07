@@ -206,7 +206,8 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 | `gitStatus.showFileStats` | boolean | false | 显示文件变更数量 `!M +A ✘D ?U` |
 | `gitStatus.branchOverflow` | `truncate` \| `wrap` | `truncate` | 保持当前截断行为，或在可能时让 git 块以自己的换行边界单独换到下一行 |
 | `display.showModel` | boolean | true | 显示模型名称 `[Opus]` |
-| `display.showProvider` | boolean | false | 将供应商标签放在模型名前，例如 `[Bedrock | Opus]` 或 `[openrouter | gpt-5.5]` |
+| `display.showEffortLevel` | boolean | true | 在模型徽章内显示思考强度，例如 `[gpt-5.5 ✶ high]` |
+| `display.showProvider` | boolean | false | 将供应商标签放在模型名前，例如 `[Bedrock | Opus]` 或 `[openrouter | gpt-5.5 ✶ high]` |
 | `display.providerName` | string | `""` | 手动供应商标签；留空时使用自动识别的 Bedrock / Vertex / Enterprise / CCR provider |
 | `display.modelFormat` | `full` \| `compact` \| `short` | `full` | 控制 Claude 模型名的裁剪格式；自定义路由 ID 可能保持原样 |
 | `display.modelOverride` | string | `""` | 强制显示固定模型名；需要稳定覆盖 CCR/自定义路由名时使用 |

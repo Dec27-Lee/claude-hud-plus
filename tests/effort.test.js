@@ -6,25 +6,25 @@ describe('resolveEffortLevel', () => {
   describe('stdin effort (future Claude Code support)', () => {
     it('returns effort info when stdin provides effort level', () => {
       const result = resolveEffortLevel('max');
-      assert.deepStrictEqual(result, { level: 'max', symbol: '●' });
+      assert.deepStrictEqual(result, { level: 'max', symbol: '✶' });
     });
 
     it('normalizes effort level to lowercase', () => {
       const result = resolveEffortLevel('HIGH');
-      assert.deepStrictEqual(result, { level: 'high', symbol: '◑' });
+      assert.deepStrictEqual(result, { level: 'high', symbol: '✶' });
     });
 
     it('handles all known effort levels', () => {
-      assert.deepStrictEqual(resolveEffortLevel('low'), { level: 'low', symbol: '○' });
-      assert.deepStrictEqual(resolveEffortLevel('medium'), { level: 'medium', symbol: '◔' });
-      assert.deepStrictEqual(resolveEffortLevel('high'), { level: 'high', symbol: '◑' });
-      assert.deepStrictEqual(resolveEffortLevel('xhigh'), { level: 'xhigh', symbol: '◕' });
-      assert.deepStrictEqual(resolveEffortLevel('max'), { level: 'max', symbol: '●' });
+      assert.deepStrictEqual(resolveEffortLevel('low'), { level: 'low', symbol: '✶' });
+      assert.deepStrictEqual(resolveEffortLevel('medium'), { level: 'medium', symbol: '✶' });
+      assert.deepStrictEqual(resolveEffortLevel('high'), { level: 'high', symbol: '✶' });
+      assert.deepStrictEqual(resolveEffortLevel('xhigh'), { level: 'xhigh', symbol: '✶' });
+      assert.deepStrictEqual(resolveEffortLevel('max'), { level: 'max', symbol: '✶' });
     });
 
-    it('handles unknown future effort levels with empty symbol', () => {
+    it('handles unknown future effort levels with the generic effort symbol', () => {
       const result = resolveEffortLevel('turbo');
-      assert.deepStrictEqual(result, { level: 'turbo', symbol: '' });
+      assert.deepStrictEqual(result, { level: 'turbo', symbol: '✶' });
     });
 
     it('returns null when stdin effort is null', () => {
@@ -55,23 +55,23 @@ describe('resolveEffortLevel', () => {
   describe('stdin effort as object (Claude Code 2.1.115+ schema)', () => {
     it('extracts level from object { level: "max" }', () => {
       const result = resolveEffortLevel({ level: 'max' });
-      assert.deepStrictEqual(result, { level: 'max', symbol: '●' });
+      assert.deepStrictEqual(result, { level: 'max', symbol: '✶' });
     });
 
     it('extracts and normalizes uppercase level from object', () => {
       const result = resolveEffortLevel({ level: 'HIGH' });
-      assert.deepStrictEqual(result, { level: 'high', symbol: '◑' });
+      assert.deepStrictEqual(result, { level: 'high', symbol: '✶' });
     });
 
     it('handles all known levels when wrapped in object', () => {
-      assert.deepStrictEqual(resolveEffortLevel({ level: 'low' }), { level: 'low', symbol: '○' });
-      assert.deepStrictEqual(resolveEffortLevel({ level: 'medium' }), { level: 'medium', symbol: '◔' });
-      assert.deepStrictEqual(resolveEffortLevel({ level: 'xhigh' }), { level: 'xhigh', symbol: '◕' });
+      assert.deepStrictEqual(resolveEffortLevel({ level: 'low' }), { level: 'low', symbol: '✶' });
+      assert.deepStrictEqual(resolveEffortLevel({ level: 'medium' }), { level: 'medium', symbol: '✶' });
+      assert.deepStrictEqual(resolveEffortLevel({ level: 'xhigh' }), { level: 'xhigh', symbol: '✶' });
     });
 
     it('tolerates extra fields in effort object (forward-compat)', () => {
       const result = resolveEffortLevel({ level: 'max', budget: 32000, extra: 'ignored' });
-      assert.deepStrictEqual(result, { level: 'max', symbol: '●' });
+      assert.deepStrictEqual(result, { level: 'max', symbol: '✶' });
     });
 
     it('falls through when object has no level field', () => {
