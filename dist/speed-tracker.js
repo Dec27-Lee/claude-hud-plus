@@ -155,6 +155,9 @@ export function getOutputSpeed(stdin, overrides = {}) {
     const previous = readCache(homeDir, transcriptPath);
     if (!previous) {
         writeCache(homeDir, transcriptPath, { outputTokens, timestamp: now });
+        if (outputTokens === 0) {
+            return getTranscriptGrowthSpeed(transcriptPath, homeDir, now);
+        }
         return null;
     }
     if (outputTokens < previous.outputTokens) {
@@ -169,6 +172,9 @@ export function getOutputSpeed(stdin, overrides = {}) {
     }
     if (deltaTokens <= 0) {
         writeCache(homeDir, transcriptPath, { outputTokens, timestamp: now });
+        if (outputTokens === 0) {
+            return getTranscriptGrowthSpeed(transcriptPath, homeDir, now);
+        }
         return null;
     }
     if (deltaMs < MIN_DELTA_MS) {

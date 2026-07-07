@@ -62,7 +62,7 @@ Write-Host "缓存: $cache | 注册表: $registry | 临时文件: $($temp.Count)
 如果插件尚未安装，提示用户在 Claude Code 中执行：
 
 ```text
-/plugin marketplace add Dec27-Lee/claude-hud-plus
+/plugin marketplace add Dec27-Lee/claude-plugins-vault
 /plugin install claude-hud-plus
 /reload-plugins
 ```

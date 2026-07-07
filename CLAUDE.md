@@ -38,7 +38,7 @@ dist/                构建产物
 commands/            Claude Code slash command 提示词
 tests/               正式自动化测试
 research/            本地调研资料、历史验证脚本和对话材料
-.claude-plugin/      插件元数据
+.claude-plugin/      插件自身元数据（仅保留 plugin.json；统一 marketplace 在 E:\Develop_E\claude-plugins-vault\.claude-plugin\marketplace.json）
 ```
 
 ## Plus 能力边界

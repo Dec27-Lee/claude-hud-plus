@@ -7,8 +7,9 @@
 1. 更新版本号：
    - `package.json`
    - `.claude-plugin/plugin.json`
-   - `.claude-plugin/marketplace.json`
    - `CHANGELOG.md`
+
+   插件市场使用统一仓库 `E:\Develop_E\claude-plugins-vault\.claude-plugin\marketplace.json`；本插件仓库不再保留 `.claude-plugin/marketplace.json`，也不维护 marketplace 版本字段。
 
 2. 安装依赖并验证：
    ```bash
@@ -30,3 +31,4 @@
 5. 发布：
    - 推送 tag。
    - 使用 `CHANGELOG.md` 中对应版本的内容创建 GitHub release。
+   - 如 marketplace 元数据、`source.repo` 或 `source.ref` 需要变化，同步更新 `E:\Develop_E\claude-plugins-vault\.claude-plugin\marketplace.json` 中的 `claude-hud-plus` 条目。

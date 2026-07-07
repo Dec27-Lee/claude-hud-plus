@@ -12,7 +12,7 @@ allowed-tools: Read, Write, AskUserQuestion, Bash
 - 不存在：走“新用户配置流程”。
 - 已存在：走“更新现有配置流程”。
 
-高级设置例如 `colors.*`、`colors.contextBands`、`colors.usageBands`、`pathLevels`、`display.timeFormat`、`display.usageThreshold`、`display.usageValue`、`display.externalUsagePath`、`display.externalUsageWritePath`、`display.showProvider`、`display.providerName`、`display.environmentThreshold`、`display.contextWarningThreshold`、`display.contextCriticalThreshold` 等，保存时必须保留，不要在引导流程里覆盖。
+高级设置例如 `colors.*`、`colors.contextBands`、`colors.usageBands`、`pathLevels`、`display.timeFormat`、`display.usageThreshold`、`display.usageValue`、`display.externalUsagePath`、`display.externalUsageWritePath`、`display.showProvider`、`display.providerName`、`display.showCompactions`、`display.environmentThreshold`、`display.contextWarningThreshold`、`display.contextCriticalThreshold` 等，保存时必须保留，不要在引导流程里覆盖。
 
 ---
 

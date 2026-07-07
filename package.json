@@ -9,7 +9,7 @@
     "src/",
     "commands/",
     "scripts/",
-    ".claude-plugin/",
+    ".claude-plugin/plugin.json",
     "CHANGELOG.md"
   ],
   "scripts": {

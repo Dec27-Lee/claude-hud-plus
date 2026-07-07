@@ -189,6 +189,9 @@ export function getOutputSpeed(stdin: StdinData, overrides: Partial<SpeedTracker
 
   if (!previous) {
     writeCache(homeDir, transcriptPath, { outputTokens, timestamp: now });
+    if (outputTokens === 0) {
+      return getTranscriptGrowthSpeed(transcriptPath, homeDir, now);
+    }
     return null;
   }
 
@@ -207,6 +210,9 @@ export function getOutputSpeed(stdin: StdinData, overrides: Partial<SpeedTracker
 
   if (deltaTokens <= 0) {
     writeCache(homeDir, transcriptPath, { outputTokens, timestamp: now });
+    if (outputTokens === 0) {
+      return getTranscriptGrowthSpeed(transcriptPath, homeDir, now);
+    }
     return null;
   }
 

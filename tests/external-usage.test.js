@@ -144,6 +144,103 @@ test('writeExternalUsageSnapshot skips identical snapshots within the throttle w
   }
 });
 
+test('writeExternalUsageSnapshot preserves sidecar fields when stdin omits them', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'claude-hud-external-usage-write-'));
+  const filePath = path.join(dir, 'usage.json');
+  const now = Date.UTC(2026, 3, 20, 12, 0, 0);
+  await writeFile(filePath, JSON.stringify({
+    updated_at: new Date(now - 1000).toISOString(),
+    five_hour: { used_percentage: 41, resets_at: '2026-04-20T14:00:00.000Z', source: 'sidecar' },
+    seven_day: { used_percentage: 85, resets_at: '2026-04-27T12:00:00.000Z', source: 'sidecar' },
+    balance_label: '¥6.35',
+    provider: 'ccusage',
+  }), 'utf8');
+  const usage = makeUsage({
+    fiveHour: 42,
+    fiveHourResetAt: new Date('2026-04-20T15:00:00.000Z'),
+    sevenDay: null,
+    sevenDayResetAt: null,
+    balanceLabel: null,
+  });
+
+  try {
+    assert.equal(writeExternalUsageSnapshot(makeWriteConfig(filePath), usage, now), true);
+    const snapshot = JSON.parse(await readFile(filePath, 'utf8'));
+
+    assert.deepEqual(snapshot, {
+      updated_at: new Date(now).toISOString(),
+      five_hour: {
+        used_percentage: 42,
+        resets_at: '2026-04-20T15:00:00.000Z',
+        source: 'sidecar',
+      },
+      seven_day: {
+        used_percentage: 85,
+        resets_at: '2026-04-27T12:00:00.000Z',
+        source: 'sidecar',
+      },
+      balance_label: '¥6.35',
+      provider: 'ccusage',
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('writeExternalUsageSnapshot preserves balance-only sidecar snapshots', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'claude-hud-external-usage-write-'));
+  const filePath = path.join(dir, 'usage.json');
+  const now = Date.UTC(2026, 3, 20, 12, 0, 0);
+  await writeFile(filePath, JSON.stringify({
+    updated_at: new Date(now - 1000).toISOString(),
+    balance_label: ' ¥6.35 ',
+    provider: 'ccusage',
+  }), 'utf8');
+
+  try {
+    assert.equal(writeExternalUsageSnapshot(makeWriteConfig(filePath), makeUsage({
+      fiveHour: 42,
+      sevenDay: null,
+      sevenDayResetAt: null,
+      balanceLabel: null,
+    }), now), true);
+    const snapshot = JSON.parse(await readFile(filePath, 'utf8'));
+
+    assert.equal(snapshot.balance_label, '¥6.35');
+    assert.equal(snapshot.provider, 'ccusage');
+    assert.deepEqual(snapshot.seven_day, { used_percentage: null, resets_at: null });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('writeExternalUsageSnapshot preserves single-window sidecar data', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'claude-hud-external-usage-write-'));
+  const filePath = path.join(dir, 'usage.json');
+  const now = Date.UTC(2026, 3, 20, 12, 0, 0);
+  await writeFile(filePath, JSON.stringify({
+    updated_at: new Date(now - 1000).toISOString(),
+    seven_day: { used_percentage: 85, resets_at: '2026-04-27T12:00:00.000Z', source: 'sidecar' },
+  }), 'utf8');
+
+  try {
+    assert.equal(writeExternalUsageSnapshot(makeWriteConfig(filePath), makeUsage({
+      fiveHour: 42,
+      sevenDay: null,
+      sevenDayResetAt: null,
+    }), now), true);
+    const snapshot = JSON.parse(await readFile(filePath, 'utf8'));
+
+    assert.deepEqual(snapshot.seven_day, {
+      used_percentage: 85,
+      resets_at: '2026-04-27T12:00:00.000Z',
+      source: 'sidecar',
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('writeExternalUsageSnapshot is a no-op without a configured write path', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'claude-hud-external-usage-write-'));
   const filePath = path.join(dir, 'usage.json');

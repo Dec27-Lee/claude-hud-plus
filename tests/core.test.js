@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFile, mkdtemp, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
+import { appendFile, mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -1262,6 +1262,74 @@ test('parseTranscript reuses cached data when transcript state is unchanged', as
     const second = await parseTranscript(transcriptPath);
     assert.equal(second.tools.length, 1);
     assert.equal(second.tools[0].target, '/tmp/original.txt');
+  } finally {
+    restoreEnvVar('CLAUDE_CONFIG_DIR', originalConfigDir);
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('parseTranscript caches completed transcripts with historical malformed lines', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'claude-hud-transcript-cache-'));
+  const configDir = path.join(dir, '.claude-test');
+  const transcriptPath = path.join(dir, 'cache-malformed-middle.jsonl');
+  const originalConfigDir = process.env.CLAUDE_CONFIG_DIR;
+  const firstLine = `${JSON.stringify({
+    type: 'assistant',
+    timestamp: '2024-01-01T00:00:00.000Z',
+    message: { usage: { input_tokens: 100, output_tokens: 10 } },
+  })}\n`;
+  const compactLine = `${JSON.stringify({
+    type: 'system',
+    subtype: 'compact_boundary',
+    timestamp: '2024-01-01T00:01:00.000Z',
+    compactMetadata: { postTokens: 123 },
+  })}\n`;
+
+  process.env.CLAUDE_CONFIG_DIR = configDir;
+  await writeFile(transcriptPath, `${firstLine}{bad-json}\n${compactLine}`, 'utf8');
+
+  try {
+    const parsed = await parseTranscript(transcriptPath);
+    assert.equal(parsed.compactionCount, 1);
+    const cachePath = await getTranscriptCacheFile(configDir);
+    const cache = JSON.parse(await readFile(cachePath, 'utf8'));
+    assert.equal(cache.transcriptState.size, Buffer.byteLength(`${firstLine}{bad-json}\n${compactLine}`, 'utf8'));
+  } finally {
+    restoreEnvVar('CLAUDE_CONFIG_DIR', originalConfigDir);
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('parseTranscript does not cache malformed JSONL tails', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'claude-hud-transcript-cache-'));
+  const configDir = path.join(dir, '.claude-test');
+  const transcriptPath = path.join(dir, 'cache-partial-tail.jsonl');
+  const originalConfigDir = process.env.CLAUDE_CONFIG_DIR;
+  const initialLine = `${JSON.stringify({
+    type: 'assistant',
+    timestamp: '2024-01-01T00:00:00.000Z',
+    message: { usage: { input_tokens: 100, output_tokens: 10 } },
+  })}\n`;
+  const compactLine = JSON.stringify({
+    type: 'system',
+    subtype: 'compact_boundary',
+    timestamp: '2024-01-01T00:01:00.000Z',
+    compactMetadata: { postTokens: 123 },
+  });
+
+  process.env.CLAUDE_CONFIG_DIR = configDir;
+  await writeFile(transcriptPath, `${initialLine}${compactLine.slice(0, -2)}`, 'utf8');
+
+  try {
+    const first = await parseTranscript(transcriptPath);
+    assert.equal(first.compactionCount ?? 0, 0);
+    assert.equal(fs.existsSync(path.join(configDir, 'plugins', 'claude-hud-plus', 'transcript-cache')), false);
+
+    await writeFile(transcriptPath, `${initialLine}${compactLine}\n`, 'utf8');
+    const second = await parseTranscript(transcriptPath);
+
+    assert.equal(second.compactionCount, 1);
+    assert.equal(second.lastCompactPostTokens, 123);
   } finally {
     restoreEnvVar('CLAUDE_CONFIG_DIR', originalConfigDir);
     await rm(dir, { recursive: true, force: true });

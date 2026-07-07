@@ -46,9 +46,16 @@ test("CLI renders expected output for a basic transcript", async (t) => {
   const homeDir = await mkdtemp(path.join(tmpdir(), "claude-hud-home-"));
   // Use a fixed 3-level path for deterministic test output
   const projectDir = path.join(homeDir, "dev", "apps", "my-project");
-  await import("node:fs/promises").then((fs) =>
-    fs.mkdir(projectDir, { recursive: true }),
-  );
+  await import("node:fs/promises").then(async (fs) => {
+    await fs.mkdir(projectDir, { recursive: true });
+    const pluginDir = path.join(homeDir, ".claude", "plugins", "claude-hud-plus");
+    await fs.mkdir(pluginDir, { recursive: true });
+    await fs.writeFile(
+      path.join(pluginDir, "config.json"),
+      JSON.stringify({ activityLine: { warnings: { memory: false } } }),
+      "utf8",
+    );
+  });
   try {
     const stdin = JSON.stringify({
       model: { display_name: "Opus" },

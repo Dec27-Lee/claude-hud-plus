@@ -285,6 +285,18 @@ test('renderSessionLine uses manual provider prefix when enabled', () => {
   assert.ok(line.includes('[CCR | Opus]'), `expected manual provider prefix, got: ${line}`);
 });
 
+test('renderSessionLine sanitizes provider labels before terminal output', () => {
+  const ctx = baseContext();
+  ctx.config.display.showProvider = true;
+  ctx.config.display.providerName = 'CCR\nInjected\x1b]8;;https://evil.example\x07click\x1b]8;;\x07‮';
+
+  const line = stripAnsi(renderSessionLine(ctx));
+
+  assert.ok(line.includes('[CCRInjectedclick | Opus]'), `expected sanitized provider, got: ${line}`);
+  assert.equal(line.includes('\nInjected'), false);
+  assert.equal(line.includes('‮'), false);
+});
+
 test('render rows layout renders compaction count row when enabled', () => {
   const ctx = baseContext();
   ctx.config = mergeConfig({

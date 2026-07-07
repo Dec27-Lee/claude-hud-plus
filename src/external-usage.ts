@@ -10,16 +10,22 @@ const debug = createDebug('external-usage');
 const MAX_BALANCE_LABEL_LENGTH = 50;
 export const EXTERNAL_USAGE_WRITE_THROTTLE_MS = 30_000;
 
-type ExternalUsageWriteSnapshot = {
+type ExternalUsageWriteWindow = {
+  used_percentage: number | null;
+  resets_at: string | null;
+};
+
+type ExternalUsageWriteSnapshot = Record<string, unknown> & {
   updated_at: string;
-  five_hour: {
-    used_percentage: number | null;
-    resets_at: string | null;
-  };
-  seven_day: {
-    used_percentage: number | null;
-    resets_at: string | null;
-  };
+  five_hour: ExternalUsageWriteWindow;
+  seven_day: ExternalUsageWriteWindow;
+  balance_label?: string;
+};
+
+type ComparableExternalUsageSnapshot = {
+  five_hour: ExternalUsageWriteWindow;
+  seven_day: ExternalUsageWriteWindow;
+  balance_label?: string;
 };
 
 type FileSystemDeps = {
@@ -91,7 +97,7 @@ function parseUpdatedAt(value: unknown): number | null {
 }
 
 function snapshotFromUsage(usage: UsageData, now: number): ExternalUsageWriteSnapshot {
-  return {
+  const snapshot: ExternalUsageWriteSnapshot = {
     updated_at: new Date(now).toISOString(),
     five_hour: {
       used_percentage: usage.fiveHour,
@@ -102,19 +108,22 @@ function snapshotFromUsage(usage: UsageData, now: number): ExternalUsageWriteSna
       resets_at: usage.sevenDayResetAt?.toISOString() ?? null,
     },
   };
+
+  const balanceLabel = sanitizeBalanceLabel(usage.balanceLabel);
+  if (balanceLabel !== null) {
+    snapshot.balance_label = balanceLabel;
+  }
+
+  return snapshot;
 }
 
-function comparableWindow(value: unknown): ExternalUsageWriteSnapshot['five_hour'] | null {
+function comparableWindow(value: unknown): ExternalUsageWriteWindow | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
 
   const keys = Object.keys(value);
-  if (
-    keys.length !== 2
-    || !keys.includes('used_percentage')
-    || !keys.includes('resets_at')
-  ) {
+  if (!keys.includes('used_percentage') || !keys.includes('resets_at')) {
     return null;
   }
 
@@ -135,36 +144,109 @@ function comparableWindow(value: unknown): ExternalUsageWriteSnapshot['five_hour
   };
 }
 
-function comparableSnapshot(snapshot: unknown): Omit<ExternalUsageWriteSnapshot, 'updated_at'> | null {
-  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function comparableSnapshot(snapshot: unknown): ComparableExternalUsageSnapshot | null {
+  if (!isRecord(snapshot)) {
     return null;
   }
 
   const topLevelKeys = Object.keys(snapshot);
   if (
-    topLevelKeys.length !== 3
-    || !topLevelKeys.includes('updated_at')
+    !topLevelKeys.includes('updated_at')
     || !topLevelKeys.includes('five_hour')
     || !topLevelKeys.includes('seven_day')
   ) {
     return null;
   }
 
-  const value = snapshot as Record<string, unknown>;
-  if (parseUpdatedAt(value.updated_at) === null) {
+  if (parseUpdatedAt(snapshot.updated_at) === null) {
     return null;
   }
 
-  const fiveHour = comparableWindow(value.five_hour);
-  const sevenDay = comparableWindow(value.seven_day);
+  const fiveHour = comparableWindow(snapshot.five_hour);
+  const sevenDay = comparableWindow(snapshot.seven_day);
   if (fiveHour === null || sevenDay === null) {
     return null;
   }
 
-  return {
+  const result: ComparableExternalUsageSnapshot = {
     five_hour: fiveHour,
     seven_day: sevenDay,
   };
+
+  const balanceLabel = sanitizeBalanceLabel(snapshot.balance_label);
+  if (balanceLabel !== null) {
+    result.balance_label = balanceLabel;
+  }
+
+  return result;
+}
+
+function mergeWindowWithCurrent(
+  currentWindowRaw: unknown,
+  currentWindow: ExternalUsageWriteWindow,
+  nextWindow: ExternalUsageWriteWindow,
+): ExternalUsageWriteWindow {
+  const merged: ExternalUsageWriteWindow = {
+    ...(isRecord(currentWindowRaw) ? currentWindowRaw : {}),
+    ...nextWindow,
+  };
+
+  if (nextWindow.used_percentage === null && currentWindow.used_percentage !== null) {
+    merged.used_percentage = currentWindow.used_percentage;
+  }
+  if (nextWindow.resets_at === null && currentWindow.resets_at !== null) {
+    merged.resets_at = currentWindow.resets_at;
+  }
+
+  return merged;
+}
+
+function mergeWithCurrentSnapshot(
+  snapshotPath: string,
+  nextSnapshot: ExternalUsageWriteSnapshot,
+  deps: FileSystemDeps,
+): ExternalUsageWriteSnapshot {
+  try {
+    if (!deps.existsSync(snapshotPath)) {
+      return nextSnapshot;
+    }
+
+    const currentRaw = JSON.parse(deps.readFileSync(snapshotPath, 'utf8') as string) as unknown;
+    if (!isRecord(currentRaw)) {
+      return nextSnapshot;
+    }
+
+    const currentFiveHour = comparableWindow(currentRaw.five_hour);
+    const currentSevenDay = comparableWindow(currentRaw.seven_day);
+    const currentBalanceLabel = sanitizeBalanceLabel(currentRaw.balance_label);
+    const merged: ExternalUsageWriteSnapshot = {
+      ...currentRaw,
+      ...nextSnapshot,
+      five_hour: currentFiveHour
+        ? mergeWindowWithCurrent(currentRaw.five_hour, currentFiveHour, nextSnapshot.five_hour)
+        : nextSnapshot.five_hour,
+      seven_day: currentSevenDay
+        ? mergeWindowWithCurrent(currentRaw.seven_day, currentSevenDay, nextSnapshot.seven_day)
+        : nextSnapshot.seven_day,
+    };
+
+    if (!('balance_label' in nextSnapshot)) {
+      if (currentBalanceLabel) {
+        merged.balance_label = currentBalanceLabel;
+      } else {
+        delete merged.balance_label;
+      }
+    }
+
+    return merged;
+  } catch (err) {
+    debug('Failed to merge existing snapshot:', err instanceof Error ? err.message : err);
+    return nextSnapshot;
+  }
 }
 
 function shouldWriteSnapshot(
@@ -224,7 +306,7 @@ export function writeExternalUsageSnapshot(
     return false;
   }
 
-  const snapshot = snapshotFromUsage(usage, now);
+  const snapshot = mergeWithCurrentSnapshot(snapshotPath, snapshotFromUsage(usage, now), deps);
   const dir = path.dirname(snapshotPath);
   const base = path.basename(snapshotPath);
   const tmpPath = path.join(

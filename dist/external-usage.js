@@ -53,7 +53,7 @@ function parseUpdatedAt(value) {
     return date ? date.getTime() : null;
 }
 function snapshotFromUsage(usage, now) {
-    return {
+    const snapshot = {
         updated_at: new Date(now).toISOString(),
         five_hour: {
             used_percentage: usage.fiveHour,
@@ -64,15 +64,18 @@ function snapshotFromUsage(usage, now) {
             resets_at: usage.sevenDayResetAt?.toISOString() ?? null,
         },
     };
+    const balanceLabel = sanitizeBalanceLabel(usage.balanceLabel);
+    if (balanceLabel !== null) {
+        snapshot.balance_label = balanceLabel;
+    }
+    return snapshot;
 }
 function comparableWindow(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
         return null;
     }
     const keys = Object.keys(value);
-    if (keys.length !== 2
-        || !keys.includes('used_percentage')
-        || !keys.includes('resets_at')) {
+    if (!keys.includes('used_percentage') || !keys.includes('resets_at')) {
         return null;
     }
     const window = value;
@@ -89,30 +92,86 @@ function comparableWindow(value) {
         resets_at: resetAt?.toISOString() ?? null,
     };
 }
+function isRecord(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
 function comparableSnapshot(snapshot) {
-    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+    if (!isRecord(snapshot)) {
         return null;
     }
     const topLevelKeys = Object.keys(snapshot);
-    if (topLevelKeys.length !== 3
-        || !topLevelKeys.includes('updated_at')
+    if (!topLevelKeys.includes('updated_at')
         || !topLevelKeys.includes('five_hour')
         || !topLevelKeys.includes('seven_day')) {
         return null;
     }
-    const value = snapshot;
-    if (parseUpdatedAt(value.updated_at) === null) {
+    if (parseUpdatedAt(snapshot.updated_at) === null) {
         return null;
     }
-    const fiveHour = comparableWindow(value.five_hour);
-    const sevenDay = comparableWindow(value.seven_day);
+    const fiveHour = comparableWindow(snapshot.five_hour);
+    const sevenDay = comparableWindow(snapshot.seven_day);
     if (fiveHour === null || sevenDay === null) {
         return null;
     }
-    return {
+    const result = {
         five_hour: fiveHour,
         seven_day: sevenDay,
     };
+    const balanceLabel = sanitizeBalanceLabel(snapshot.balance_label);
+    if (balanceLabel !== null) {
+        result.balance_label = balanceLabel;
+    }
+    return result;
+}
+function mergeWindowWithCurrent(currentWindowRaw, currentWindow, nextWindow) {
+    const merged = {
+        ...(isRecord(currentWindowRaw) ? currentWindowRaw : {}),
+        ...nextWindow,
+    };
+    if (nextWindow.used_percentage === null && currentWindow.used_percentage !== null) {
+        merged.used_percentage = currentWindow.used_percentage;
+    }
+    if (nextWindow.resets_at === null && currentWindow.resets_at !== null) {
+        merged.resets_at = currentWindow.resets_at;
+    }
+    return merged;
+}
+function mergeWithCurrentSnapshot(snapshotPath, nextSnapshot, deps) {
+    try {
+        if (!deps.existsSync(snapshotPath)) {
+            return nextSnapshot;
+        }
+        const currentRaw = JSON.parse(deps.readFileSync(snapshotPath, 'utf8'));
+        if (!isRecord(currentRaw)) {
+            return nextSnapshot;
+        }
+        const currentFiveHour = comparableWindow(currentRaw.five_hour);
+        const currentSevenDay = comparableWindow(currentRaw.seven_day);
+        const currentBalanceLabel = sanitizeBalanceLabel(currentRaw.balance_label);
+        const merged = {
+            ...currentRaw,
+            ...nextSnapshot,
+            five_hour: currentFiveHour
+                ? mergeWindowWithCurrent(currentRaw.five_hour, currentFiveHour, nextSnapshot.five_hour)
+                : nextSnapshot.five_hour,
+            seven_day: currentSevenDay
+                ? mergeWindowWithCurrent(currentRaw.seven_day, currentSevenDay, nextSnapshot.seven_day)
+                : nextSnapshot.seven_day,
+        };
+        if (!('balance_label' in nextSnapshot)) {
+            if (currentBalanceLabel) {
+                merged.balance_label = currentBalanceLabel;
+            }
+            else {
+                delete merged.balance_label;
+            }
+        }
+        return merged;
+    }
+    catch (err) {
+        debug('Failed to merge existing snapshot:', err instanceof Error ? err.message : err);
+        return nextSnapshot;
+    }
 }
 function shouldWriteSnapshot(snapshotPath, nextSnapshot, now, deps) {
     try {
@@ -155,7 +214,7 @@ export function writeExternalUsageSnapshot(config, usage, now = Date.now(), deps
     if (!snapshotPath || !usage) {
         return false;
     }
-    const snapshot = snapshotFromUsage(usage, now);
+    const snapshot = mergeWithCurrentSnapshot(snapshotPath, snapshotFromUsage(usage, now), deps);
     const dir = path.dirname(snapshotPath);
     const base = path.basename(snapshotPath);
     const tmpPath = path.join(dir, `.${base}.${process.pid}.${now}.${Math.random().toString(36).slice(2)}.tmp`);

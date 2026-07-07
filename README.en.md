@@ -41,7 +41,7 @@ Inside a Claude Code instance, run the following commands:
 
 **Step 1: Add the marketplace**
 ```
-/plugin marketplace add Dec27-Lee/claude-hud-plus
+/plugin marketplace add Dec27-Lee/claude-plugins-vault
 ```
 
 **Step 2: Install the plugin**
@@ -213,6 +213,8 @@ Chinese HUD labels are available as an explicit opt-in. English stays the defaul
 | `display.showModel` | boolean | true | Show model name `[Opus]` |
 | `display.showProvider` | boolean | false | Put the provider label before the model, for example `[Bedrock | Opus]` or `[openrouter | gpt-5.5]` |
 | `display.providerName` | string | `""` | Manual provider label; when empty, HUD uses detected Bedrock / Vertex / Enterprise / CCR provider values |
+| `display.modelFormat` | `full` \| `compact` \| `short` | `full` | Controls Claude model-name trimming; custom router IDs may remain unchanged |
+| `display.modelOverride` | string | `""` | Force a fixed model name; useful when CCR/custom router names need a stable display override |
 | `display.showAddedDirs` | boolean | true | Show extra workspace directories from `/add-dir` (e.g. `+sparkle +lib-foo`); empty array renders nothing. In both layouts at most 5 dirs render (overflow shown as `+N more`) and basenames are truncated to 24 chars with `…` |
 | `display.addedDirsLayout` | `inline` \| `line` | `inline` | `inline` puts dirs next to the project name with a `+name` prefix per dir; `line` renders them on a separate `Added dirs: name1, name2` line (no `+` prefix, comma-separated) |
 | `display.showContextBar` | boolean | true | Show visual context bar `████░░░░░░` |
@@ -412,9 +414,9 @@ These examples show the project and Git fragment from the default second row. Mo
 - Verify you're in a git repository
 - Check `gitStatus.enabled` is not `false` in config
 
-**Tool/agent/todo lines missing?**
-- These are hidden by default — enable with `showTools`, `showAgents`, `showTodos` in config
-- They also only appear when there's activity to show
+**Tool/agent/todo info missing?**
+- The default four-line layout shows tools, agents, and todos through the `activity` combo row; they only appear when the transcript has activity to show
+- If you changed `rows` to standalone `"tools"` / `"agents"` / `"todos"` components, control those standalone rows with `display.showTools`, `display.showAgents`, and `display.showTodos`
 
 **HUD not appearing after setup?**
 - Restart Claude Code so it picks up the new statusLine config

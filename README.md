@@ -41,7 +41,7 @@ CLAUDE_HUD_ALLOW_EXTRA_CMD=1
 
 **步骤 1：添加市场**
 ```
-/plugin marketplace add Dec27-Lee/claude-hud-plus
+/plugin marketplace add Dec27-Lee/claude-plugins-vault
 ```
 
 **步骤 2：安装插件**
@@ -208,6 +208,8 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 | `display.showModel` | boolean | true | 显示模型名称 `[Opus]` |
 | `display.showProvider` | boolean | false | 将供应商标签放在模型名前，例如 `[Bedrock | Opus]` 或 `[openrouter | gpt-5.5]` |
 | `display.providerName` | string | `""` | 手动供应商标签；留空时使用自动识别的 Bedrock / Vertex / Enterprise / CCR provider |
+| `display.modelFormat` | `full` \| `compact` \| `short` | `full` | 控制 Claude 模型名的裁剪格式；自定义路由 ID 可能保持原样 |
+| `display.modelOverride` | string | `""` | 强制显示固定模型名；需要稳定覆盖 CCR/自定义路由名时使用 |
 | `display.showAddedDirs` | boolean | true | 显示 `/add-dir` 添加的额外工作目录，例如 `+sparkle +lib-foo`；没有额外目录时不输出 |
 | `display.addedDirsLayout` | `inline` \| `line` | `inline` | `inline` 会把额外目录放在项目名旁边；`line` 会渲染为独立的 `Added dirs: name1, name2` 行 |
 | `display.showContextBar` | boolean | true | 显示可视化上下文进度条 `████░░░░░░` |
@@ -405,9 +407,9 @@ ClaudeHUD 优先使用官方状态栏 stdin 负载中的使用率数据。如果
 - 验证你是否在 git 仓库中
 - 检查配置中的 `gitStatus.enabled` 不为 `false`
 
-**工具/Agent/待办行缺失？**
-- 这些默认隐藏——在配置中通过 `showTools`、`showAgents`、`showTodos` 启用
-- 它们也仅在有活动可显示时才会出现
+**工具/Agent/待办信息缺失？**
+- 默认四行布局通过 `activity` 组合行显示工具、Agent 和待办；它们仅在 transcript 中有活动可显示时才会出现
+- 如果你把 `rows` 改成独立的 `"tools"` / `"agents"` / `"todos"` 组件，再通过 `display.showTools`、`display.showAgents`、`display.showTodos` 控制这些独立组件
 
 **HUD 设置后不显示？**
 - 重启 Claude Code 以加载新的 statusLine 配置

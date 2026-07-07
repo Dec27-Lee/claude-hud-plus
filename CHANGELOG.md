@@ -16,19 +16,25 @@
 - `display.externalUsagePath` 现在只接受绝对路径；当 stdin 只包含 5 小时窗口时，可从外部新鲜快照补齐 7 天窗口和 `balance_label`。
 - `--extra-cmd` 默认不再执行，必须先设置 `CLAUDE_HUD_ALLOW_EXTRA_CMD=1` 才会解析并运行。
 - Opus 4.5 及后续 Opus 4.x 价格估算改用上游新价格规则。
-- 输出速度在 `output_tokens` 缺失时，会按 transcript 文件增长量估算回退速度。
+- 输出速度在 `output_tokens` 缺失或持续为 `0` 时，会按 transcript 文件增长量估算回退速度。
 - 配置缓存、transcript 缓存、速度缓存和版本缓存改用尽力私有权限写入。
+- 插件安装入口切换到统一插件市场 `Dec27-Lee/claude-plugins-vault`；本仓库只保留 `.claude-plugin/plugin.json`。
 
 ### 已修复
 
 - 修复外部使用率相对路径可能被误读的问题，降低读取非预期工作区文件的风险。
+- 修复外部使用率写出覆盖同名 sidecar 文件时丢失 `balance_label`、单窗口用量和扩展字段的问题。
+- 修复 activity 组合行开启 usage / memory 告警时，主流程未采集对应数据导致默认四行布局不显示告警的问题。
+- 修复 provider 标签在终端输出前未清理 ANSI/OSC/bidi 控制字符的问题。
+- 修复 transcript 尾部半行 JSONL 被缓存后可能永久错过 compact boundary 的问题，同时保留历史坏行场景下的增量缓存。
 - 修复 Windows 测试中依赖 POSIX 文件权限位导致的跨平台失败。
 - 修复上游同步后 Git rename 测试在 Windows 无 `mkdir` 可执行文件时失败的问题。
 
 ### 已测试
 
-- 完整通过 `npm test`：648 项测试，647 项通过，1 项按平台跳过。
-- 新增/更新 extra-cmd、外部使用率、禁用开关、使用率合并、Opus 4.5 估价、provider、compactions、UI 预览和 Windows Git rename 回归测试。
+- 完整通过 `npm test`：657 项测试，656 项通过，1 项按平台跳过。
+- 新增/更新 extra-cmd、外部使用率、禁用开关、使用率合并、Opus 4.5 估价、provider、compactions、activity 告警、transcript cache、UI 预览和 Windows Git rename 回归测试。
+- `npm pack --dry-run --json` 确认包内包含 `.claude-plugin/plugin.json`，不再包含 `.claude-plugin/marketplace.json`。
 
 ## [0.2.5] - 2026-06-10
 

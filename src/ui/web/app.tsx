@@ -1,6 +1,7 @@
 import MarkdownIt from 'markdown-it';
 import { createPortal } from 'preact/compat';
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { ITEM_CONFIG_PATHS, ROW_PRESENCE_FIELD_PATHS, USAGE_DETAIL_FIELD_PATHS } from '../schema/inspector-items.js';
 
 type JsonObject = Record<string, unknown>;
 
@@ -62,6 +63,10 @@ type DiagnosticCheck = {
   action?: { label: string; type: string; confirmRequired?: boolean };
 };
 
+type ItemConfigPathMap = Record<string, readonly string[]>;
+
+type RowPresenceFieldPathMap = Record<string, readonly string[]>;
+
 type DiagnosticsReport = {
   overall: {
     status: DiagnosticStatus;
@@ -75,13 +80,13 @@ type DiagnosticsReport = {
 
 type InspectorConditionalPaths = {
   enabledPath: string;
-  paths: string[];
+  paths: readonly string[];
 };
 
 type InspectorSection = {
   title: string;
   description?: string;
-  paths: string[];
+  paths: readonly string[];
   conditionalPaths?: InspectorConditionalPaths[];
   visibleWhenAny?: string[];
 };
@@ -105,49 +110,7 @@ const groupLabels: Record<string, string> = {
   custom: '自定义',
 };
 
-const itemConfigPaths: Record<string, string[]> = {
-  model: ['display.modelFormat', 'display.showProvider', 'display.providerName', 'display.modelOverride'],
-  contextBar: ['display.autocompactBuffer', 'display.contextWarningThreshold', 'display.contextCriticalThreshold'],
-  contextValue: ['display.contextValue', 'display.autocompactBuffer', 'display.contextWarningThreshold', 'display.contextCriticalThreshold'],
-  project: ['pathLevels'],
-  git: ['gitStatus.showDirty', 'gitStatus.showAheadBehind', 'gitStatus.showFileStats', 'gitStatus.pushWarningThreshold', 'gitStatus.pushCriticalThreshold'],
-  addedDirs: ['display.addedDirsLayout'],
-  sessionTokens: [],
-  usage: ['display.usageValue', 'display.usageBarEnabled', 'display.usageCompact', 'display.showResetLabel', 'display.usageThreshold', 'display.sevenDayThreshold', 'display.timeFormat'],
-  promptCache: ['display.promptCacheTtlSeconds'],
-  memory: [],
-  environment: ['display.showConfigCounts', 'display.showOutputStyle', 'display.environmentThreshold'],
-  tools: [],
-  agents: [],
-  todos: [],
-  activity: [
-    'activityLine.mode',
-    'activityLine.maxWidthRatio',
-    'activityLine.toolNameFormat',
-    'activityLine.items.todos',
-    'activityLine.items.agents',
-    'activityLine.items.tools',
-    'activityLine.items.sessionTime',
-    'activityLine.warnings.usage',
-    'display.usageValue',
-    'display.usageBarEnabled',
-    'display.usageCompact',
-    'display.showResetLabel',
-    'display.usageThreshold',
-    'display.sevenDayThreshold',
-    'display.timeFormat',
-    'activityLine.warnings.memory',
-    'activityLine.warnings.environment',
-    'display.showConfigCounts',
-    'display.showOutputStyle',
-    'display.environmentThreshold',
-    'activityLine.warnings.promptCache',
-    'display.promptCacheTtlSeconds',
-  ],
-  sessionTime: ['display.showSessionStartDate', 'display.showLastResponseAt'],
-  compactions: ['display.showCompactions'],
-  customLine: ['display.customLine'],
-};
+const itemConfigPaths: ItemConfigPathMap = ITEM_CONFIG_PATHS;
 
 const itemColorPaths: Record<string, string[]> = {
   model: ['colors.model'],
@@ -161,21 +124,7 @@ const itemColorPaths: Record<string, string[]> = {
   customLine: ['colors.custom'],
 };
 
-const rowPresenceFieldPaths: Record<string, string[]> = {
-  model: ['display.showModel'],
-  contextBar: ['display.showContextBar'],
-  project: ['display.showProject'],
-  addedDirs: ['display.showAddedDirs'],
-  git: ['gitStatus.enabled'],
-  sessionTokens: ['display.showSessionTokens'],
-  usage: ['display.showUsage'],
-  promptCache: ['display.showPromptCache'],
-  memory: ['display.showMemoryUsage'],
-  tools: ['display.showTools'],
-  agents: ['display.showAgents'],
-  todos: ['display.showTodos'],
-  compactions: ['display.showCompactions'],
-};
+const rowPresenceFieldPaths: RowPresenceFieldPathMap = ROW_PRESENCE_FIELD_PATHS;
 
 const activityInspectorSections: InspectorSection[] = [
   {
@@ -195,7 +144,7 @@ const activityInspectorSections: InspectorSection[] = [
     paths: ['activityLine.warnings.usage'],
     conditionalPaths: [{
       enabledPath: 'activityLine.warnings.usage',
-      paths: ['display.usageValue', 'display.usageBarEnabled', 'display.usageCompact', 'display.showResetLabel', 'display.usageThreshold', 'display.sevenDayThreshold', 'display.timeFormat'],
+      paths: USAGE_DETAIL_FIELD_PATHS,
     }],
   },
   {
@@ -320,7 +269,7 @@ function measurePreviewColumns(draft?: JsonObject): number {
   return Math.max(20, Math.floor(contentWidth / Math.max(charWidth, 1)));
 }
 
-function fieldsByPath(fields: FieldSchema[], paths: string[]): FieldSchema[] {
+function fieldsByPath(fields: FieldSchema[], paths: readonly string[]): FieldSchema[] {
   const byPath = new Map(fields.map(field => [field.configPath, field]));
   return paths.flatMap(path => {
     const field = byPath.get(path);

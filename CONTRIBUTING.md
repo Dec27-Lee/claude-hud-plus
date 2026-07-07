@@ -51,10 +51,10 @@ npm test
 1. 更新版本号：
    - `package.json` → `"version": "X.Y.Z"`
    - `.claude-plugin/plugin.json` → `"version": "X.Y.Z"`
-   - `.claude-plugin/marketplace.json` → `"version": "X.Y.Z"`
 2. 更新 `CHANGELOG.md`。
-3. 运行构建和测试。
-4. 提交、打 tag，并创建 GitHub release。
+3. 确认统一插件市场 `E:\Develop_E\claude-plugins-vault\.claude-plugin\marketplace.json` 中的 `claude-hud-plus` 条目仍指向正确 `source.repo` / `source.ref`；本插件仓库不再保留 `.claude-plugin/marketplace.json`，也不维护 marketplace 版本字段。
+4. 运行构建和测试。
+5. 提交、打 tag，并创建 GitHub release。
 
 ## 用户如何获得更新
 

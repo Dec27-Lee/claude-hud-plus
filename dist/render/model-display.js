@@ -1,3 +1,8 @@
+import { sanitizeDisplayText } from '../utils/sanitize.js';
+function cleanProviderLabel(value) {
+    const sanitized = sanitizeDisplayText(value ?? '').trim();
+    return sanitized || null;
+}
 export function formatModelDisplay(model, ctx, options = {}) {
     let effortSuffix = '';
     if (ctx.effortLevel && ctx.effortSymbol) {
@@ -7,8 +12,8 @@ export function formatModelDisplay(model, ctx, options = {}) {
         effortSuffix = ` ${ctx.effortLevel}`;
     }
     const display = ctx.config?.display;
-    const manualProvider = display?.providerName?.trim() || null;
-    const autoProvider = options.autoProvider ?? null;
+    const manualProvider = cleanProviderLabel(display?.providerName);
+    const autoProvider = cleanProviderLabel(options.autoProvider);
     if (display?.showProvider) {
         const provider = options.allowManualProvider === false
             ? autoProvider

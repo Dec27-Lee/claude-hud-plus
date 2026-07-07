@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { getOutputSpeed } from '../dist/speed-tracker.js';
@@ -149,6 +149,25 @@ test('getOutputSpeed isolates cache across concurrent sessions', async () => {
     const aContinued = getOutputSpeed(stdinWith(sessionA, 300), { ...base, now: () => 2000 });
     assert.ok(aContinued !== null);
     assert.ok(Math.abs(aContinued - 200) < 0.01);
+  } finally {
+    await rm(tempHome, { recursive: true, force: true });
+  }
+});
+
+test('getOutputSpeed falls back to transcript growth when output tokens stay at zero', async () => {
+  const tempHome = await createTempHome();
+  const transcriptPath = await createTranscript(tempHome);
+
+  try {
+    const base = { homeDir: () => tempHome };
+    await writeFile(transcriptPath, 'a'.repeat(40), 'utf8');
+    assert.equal(getOutputSpeed(stdinWith(transcriptPath, 0), { ...base, now: () => 1000 }), null);
+
+    await appendFile(transcriptPath, 'b'.repeat(40), 'utf8');
+    const speed = getOutputSpeed(stdinWith(transcriptPath, 0), { ...base, now: () => 1500 });
+
+    assert.ok(speed !== null);
+    assert.ok(Math.abs(speed - 20) < 0.01);
   } finally {
     await rm(tempHome, { recursive: true, force: true });
   }

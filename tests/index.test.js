@@ -470,7 +470,13 @@ test("main skips all usage loading when usage display is disabled", async () => 
     readStdin: async () => makeStdin({ rate_limits: null }),
     parseTranscript: async () => makeTranscript(),
     countConfigs: async () => makeCounts(),
-    loadConfig: async () => makeConfig({ display: { showUsage: false } }),
+    loadConfig: async () => makeConfig({
+      display: { showUsage: false },
+      activityLine: {
+        ...DEFAULT_CONFIG.activityLine,
+        warnings: { ...DEFAULT_CONFIG.activityLine.warnings, usage: false },
+      },
+    }),
     getGitStatus: async () => null,
     getUsageFromStdin: () => {
       stdinCalls += 1;
@@ -488,6 +494,38 @@ test("main skips all usage loading when usage display is disabled", async () => 
   assert.equal(stdinCalls, 0);
   assert.equal(externalCalls, 0);
   assert.equal(renderedContext?.usageData, null);
+});
+
+test("main includes usageData for activity usage warnings when standalone usage is disabled", async () => {
+  let renderedContext;
+  let stdinCalls = 0;
+
+  await main({
+    readStdin: async () => makeStdin({
+      rate_limits: {
+        five_hour: { used_percentage: 42, resets_at: 1710000000 },
+      },
+    }),
+    parseTranscript: async () => makeTranscript(),
+    countConfigs: async () => makeCounts(),
+    loadConfig: async () => makeConfig({ display: { showUsage: false } }),
+    getGitStatus: async () => null,
+    getUsageFromStdin: () => {
+      stdinCalls += 1;
+      return {
+        fiveHour: 42,
+        sevenDay: null,
+        fiveHourResetAt: new Date(1710000000 * 1000),
+        sevenDayResetAt: null,
+      };
+    },
+    render: (ctx) => {
+      renderedContext = ctx;
+    },
+  });
+
+  assert.equal(stdinCalls, 1);
+  assert.equal(renderedContext?.usageData?.fiveHour, 42);
 });
 
 test("main includes Claude Code version in render context only when enabled", async () => {
@@ -567,6 +605,37 @@ test("main includes memoryUsage in render context when enabled", async () => {
   assert.deepEqual(renderedContext?.memoryUsage, mockMemoryUsage);
 });
 
+test("main includes memoryUsage for activity memory warnings when standalone memory is disabled", async () => {
+  let renderedContext;
+  let lookupCalls = 0;
+  const mockMemoryUsage = {
+    totalBytes: 16 * 1024 ** 3,
+    usedBytes: 8 * 1024 ** 3,
+    freeBytes: 8 * 1024 ** 3,
+    usedPercent: 50,
+  };
+
+  await main({
+    readStdin: async () => makeStdin(),
+    parseTranscript: async () => makeTranscript(),
+    countConfigs: async () => makeCounts(),
+    loadConfig: async () => makeConfig({
+      display: { showMemoryUsage: false },
+    }),
+    getGitStatus: async () => null,
+    getMemoryUsage: async () => {
+      lookupCalls += 1;
+      return mockMemoryUsage;
+    },
+    render: (ctx) => {
+      renderedContext = ctx;
+    },
+  });
+
+  assert.equal(lookupCalls, 1);
+  assert.deepEqual(renderedContext?.memoryUsage, mockMemoryUsage);
+});
+
 test("main skips memoryUsage lookup when memory display is disabled", async () => {
   let lookupCalls = 0;
 
@@ -576,6 +645,10 @@ test("main skips memoryUsage lookup when memory display is disabled", async () =
     countConfigs: async () => makeCounts(),
     loadConfig: async () => makeConfig({
       display: { showMemoryUsage: false },
+      activityLine: {
+        ...DEFAULT_CONFIG.activityLine,
+        warnings: { ...DEFAULT_CONFIG.activityLine.warnings, memory: false },
+      },
     }),
     getGitStatus: async () => null,
     getMemoryUsage: async () => {

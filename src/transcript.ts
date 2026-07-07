@@ -255,6 +255,30 @@ function canReuseTranscriptCacheIncrementally(
   return cache.parserState.tailFingerprint === readTranscriptTailFingerprint(transcriptPath, cache.transcriptState);
 }
 
+function fileEndsWithLineBreak(transcriptPath: string, state: TranscriptFileState): boolean {
+  if (state.size <= 0) {
+    return true;
+  }
+
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(transcriptPath, 'r');
+    const buffer = Buffer.alloc(1);
+    fs.readSync(fd, buffer, 0, 1, state.size - 1);
+    return buffer[0] === 0x0a || buffer[0] === 0x0d;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Ignore close failures; this only disables cache writes for doubtful tails.
+      }
+    }
+  }
+}
+
 function writeTranscriptCache(
   transcriptPath: string,
   state: TranscriptFileState,
@@ -349,6 +373,8 @@ export async function parseTranscript(transcriptPath: string): Promise<Transcrip
   }
 
   let parsedCleanly = false;
+  let malformedLine = false;
+  let lastNonEmptyLineMalformed = false;
 
   try {
     const fileStream = streamStart > 0
@@ -408,12 +434,19 @@ export async function parseTranscript(transcriptPath: string): Promise<Transcrip
           }
         }
         processEntry(entry, toolMap, agentMap, taskIdToIndex, latestTodos, result);
+        lastNonEmptyLineMalformed = false;
       } catch {
-        // Skip malformed lines
+        // Skip malformed lines. Only withhold cache writes when the malformed
+        // line is the current unterminated tail; completed historical bad lines
+        // should not permanently disable incremental parsing for long sessions.
+        malformedLine = true;
+        lastNonEmptyLineMalformed = true;
       }
     }
 
-    parsedCleanly = true;
+    parsedCleanly = !malformedLine
+      || !lastNonEmptyLineMalformed
+      || fileEndsWithLineBreak(canonicalTranscriptPath, transcriptState);
   } catch {
     // Return partial results on error
   }

@@ -108,7 +108,7 @@ export async function main(overrides: Partial<MainDeps> = {}): Promise<void> {
       : null;
 
     let usageData: RenderContext["usageData"] = null;
-    const shouldReadUsage = config.display.showUsage !== false;
+    const shouldReadUsage = config.display.showUsage !== false || config.activityLine.warnings.usage;
     const shouldWriteUsage = Boolean(config.display.externalUsageWritePath);
     const stdinUsage = shouldReadUsage || shouldWriteUsage
       ? deps.getUsageFromStdin(stdin)
@@ -150,7 +150,8 @@ export async function main(overrides: Partial<MainDeps> = {}): Promise<void> {
     const effortInfo = config.display.showEffortLevel
       ? resolveEffortLevel(stdin.effort)
       : null;
-    const memoryUsage = config.display.showMemoryUsage
+    const shouldReadMemory = config.display.showMemoryUsage || config.activityLine.warnings.memory;
+    const memoryUsage = shouldReadMemory
       ? await deps.getMemoryUsage()
       : null;
 
