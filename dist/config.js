@@ -61,6 +61,7 @@ const KNOWN_ROW_ITEMS = new Set([
     'todos',
     'activity',
     'sessionTime',
+    'compactions',
     'customLine',
 ]);
 export const DEFAULT_CONFIG = {
@@ -117,6 +118,7 @@ export const DEFAULT_CONFIG = {
         showOutputStyle: false,
         showSessionStartDate: false,
         showLastResponseAt: false,
+        showCompactions: false,
         mergeGroups: DEFAULT_MERGE_GROUPS.map(group => [...group]),
         autocompactBuffer: 'enabled',
         contextWarningThreshold: 70,
@@ -125,9 +127,12 @@ export const DEFAULT_CONFIG = {
         sevenDayThreshold: 80,
         environmentThreshold: 0,
         externalUsagePath: '',
+        externalUsageWritePath: '',
         externalUsageFreshnessMs: 300000,
         modelFormat: 'full',
         modelOverride: '',
+        showProvider: false,
+        providerName: '',
         customLine: '',
         timeFormat: 'relative',
     },
@@ -538,6 +543,9 @@ export function mergeConfig(userConfig) {
         showLastResponseAt: typeof migrated.display?.showLastResponseAt === 'boolean'
             ? migrated.display.showLastResponseAt
             : DEFAULT_CONFIG.display.showLastResponseAt,
+        showCompactions: typeof migrated.display?.showCompactions === 'boolean'
+            ? migrated.display.showCompactions
+            : DEFAULT_CONFIG.display.showCompactions,
         mergeGroups: validateMergeGroups(migrated.display?.mergeGroups),
         autocompactBuffer: validateAutocompactBuffer(migrated.display?.autocompactBuffer)
             ? migrated.display.autocompactBuffer
@@ -548,6 +556,7 @@ export function mergeConfig(userConfig) {
         sevenDayThreshold: validateThreshold(migrated.display?.sevenDayThreshold, 100),
         environmentThreshold: validateThreshold(migrated.display?.environmentThreshold, 100),
         externalUsagePath: validateOptionalPath(migrated.display?.externalUsagePath),
+        externalUsageWritePath: validateOptionalPath(migrated.display?.externalUsageWritePath),
         externalUsageFreshnessMs: validateFreshnessMs(migrated.display?.externalUsageFreshnessMs),
         modelFormat: validateModelFormat(migrated.display?.modelFormat)
             ? migrated.display.modelFormat
@@ -555,6 +564,12 @@ export function mergeConfig(userConfig) {
         modelOverride: typeof migrated.display?.modelOverride === 'string'
             ? migrated.display.modelOverride.slice(0, 80)
             : DEFAULT_CONFIG.display.modelOverride,
+        showProvider: typeof migrated.display?.showProvider === 'boolean'
+            ? migrated.display.showProvider
+            : DEFAULT_CONFIG.display.showProvider,
+        providerName: typeof migrated.display?.providerName === 'string'
+            ? migrated.display.providerName.trim().slice(0, 40)
+            : DEFAULT_CONFIG.display.providerName,
         customLine: typeof migrated.display?.customLine === 'string'
             ? migrated.display.customLine.slice(0, 80)
             : DEFAULT_CONFIG.display.customLine,

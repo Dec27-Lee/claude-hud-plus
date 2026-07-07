@@ -6,6 +6,7 @@ import { getOutputSpeed } from '../speed-tracker.js';
 import { coloredBar, critical, git as gitColor, gitBranch as gitBranchColor, label, model as modelColor, project as projectColor, getContextColor, getQuotaColor, quotaBar, custom as customColor, RESET, warning as warningColor } from './colors.js';
 import { getAdaptiveBarWidth } from '../utils/terminal.js';
 import { renderCostEstimate } from './lines/cost.js';
+import { formatModelDisplay } from './model-display.js';
 import { renderPromptCacheLine } from './lines/prompt-cache.js';
 import { renderSessionTimeLine } from './lines/session-time.js';
 import { t } from '../i18n/index.js';
@@ -52,18 +53,14 @@ export function renderSessionLine(ctx: RenderContext): string {
   const contextValueDisplay = `${getContextColor(percent, colors, contextThresholds)}${contextValue}${RESET}`;
 
   // Model and context bar (FIRST)
-  const providerLabel = routerStatus.kind === 'ready' ? null : getProviderLabel(ctx.stdin);
-  const modelQualifier = providerLabel ?? undefined;
-  let modelDisplay = routerStatus.kind === 'pending-session-state'
+  const providerLabel = routerStatus.kind === 'ready'
+    ? (display?.showProvider ? routerStatus.info.provider : null)
+    : getProviderLabel(ctx.stdin);
+  const modelDisplay = routerStatus.kind === 'pending-session-state'
     ? t('status.ccrModelRouting')
     : routerStatus.kind === 'missing-session-state'
       ? t('status.ccrModelMissing')
-      : (modelQualifier ? `${model} | ${modelQualifier}` : model);
-  if (routerStatus.kind !== 'pending-session-state' && routerStatus.kind !== 'missing-session-state' && ctx.effortLevel && ctx.effortSymbol) {
-    modelDisplay += ` ${ctx.effortSymbol} ${ctx.effortLevel}`;
-  } else if (routerStatus.kind !== 'pending-session-state' && routerStatus.kind !== 'missing-session-state' && ctx.effortLevel) {
-    modelDisplay += ` ${ctx.effortLevel}`;
-  }
+      : formatModelDisplay(model, ctx, { autoProvider: providerLabel });
   const modelPart = routerStatus.kind === 'missing-session-state'
     ? warningColor(`[${modelDisplay}]`, colors)
     : modelColor(`[${modelDisplay}]`, colors);

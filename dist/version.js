@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
 import { getHudPluginDir } from './claude-config-dir.js';
+import { writePrivateFile } from './utils/private-cache.js';
 const CACHE_FILENAME = '.claude-code-version-cache.json';
 const defaultExecFile = promisify(execFile);
 let execFileImpl = defaultExecFile;
@@ -66,12 +67,7 @@ function readVersionCache(homeDir) {
 }
 function writeVersionCache(homeDir, cache) {
     try {
-        const cachePath = getVersionCachePath(homeDir);
-        const cacheDir = path.dirname(cachePath);
-        if (!fs.existsSync(cacheDir)) {
-            fs.mkdirSync(cacheDir, { recursive: true });
-        }
-        fs.writeFileSync(cachePath, JSON.stringify(cache), 'utf8');
+        writePrivateFile(getVersionCachePath(homeDir), JSON.stringify(cache));
     }
     catch {
         // Ignore cache write failures.

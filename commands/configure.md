@@ -12,7 +12,7 @@ allowed-tools: Read, Write, AskUserQuestion, Bash
 - 不存在：走“新用户配置流程”。
 - 已存在：走“更新现有配置流程”。
 
-高级设置例如 `colors.*`、`colors.contextBands`、`colors.usageBands`、`pathLevels`、`display.timeFormat`、`display.usageThreshold`、`display.usageValue`、`display.environmentThreshold`、`display.contextWarningThreshold`、`display.contextCriticalThreshold` 等，保存时必须保留，不要在引导流程里覆盖。
+高级设置例如 `colors.*`、`colors.contextBands`、`colors.usageBands`、`pathLevels`、`display.timeFormat`、`display.usageThreshold`、`display.usageValue`、`display.externalUsagePath`、`display.externalUsageWritePath`、`display.showProvider`、`display.providerName`、`display.environmentThreshold`、`display.contextWarningThreshold`、`display.contextCriticalThreshold` 等，保存时必须保留，不要在引导流程里覆盖。
 
 ---
 
@@ -169,6 +169,8 @@ allowed-tools: Read, Write, AskUserQuestion, Bash
 | 费用 | `display.showCost` |
 | Claude Code 版本 | `display.showClaudeCodeVersion` |
 | 输出风格 | `display.showOutputStyle` |
+| 供应商标签 | `display.showProvider` / `display.providerName` |
+| 压缩次数 | `display.showCompactions`（需要 `rows` 包含 `compactions`） |
 
 ### Q5：开启项目
 
@@ -268,7 +270,7 @@ allowed-tools: Read, Write, AskUserQuestion, Bash
 保存前必须：
 
 1. 保留用户已有的未知字段和高级手动配置。
-2. 只修改本次向导涉及的字段。不要写入 `lineLayout`；布局只通过 `rows` 和 `rowOverflow` 表达。
+2. 只修改本次向导涉及的字段。不要写入 `lineLayout`；布局只通过 `rows` 和 `rowOverflow` 表达。新增独立组件（如 `compactions`）时，必须同时保证 `rows` 中包含该组件且对应 `display.show*` 开关启用。
 3. 新用户默认不要写普通 `display` 块；只有用户显式选择了需要 `display.*` 的高级/独立组件开关时才写入。
 4. 保持 JSON 缩进为 2 个空格。
 5. 写入 `~/.claude/plugins/claude-hud-plus/config.json`。

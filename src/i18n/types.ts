@@ -14,6 +14,7 @@ export type MessageKey =
   | "label.lastReply"
   | "label.addedDirs"
   | "label.outputStyle"
+  | "label.compactions"
   // Status
   | "status.limitReached"
   | "status.limitShort"

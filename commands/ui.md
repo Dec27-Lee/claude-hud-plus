@@ -12,6 +12,7 @@ allowed-tools: Bash, Read
 - 只启动本地服务，不直接修改任何配置文件。
 - UI server 默认只监听 `127.0.0.1`。
 - 所有写入操作都由页面内 API 在保存前展示 diff 并自动备份。
+- 页面中的配置字段来自 UI registry/schema；新增 `rows` 组件或 `display.*` 字段时，必须先确认 registry、预览和文档同步。
 - 不切换 CCR/直连，不 kill 进程，不改用户 `CLAUDE.md`、hooks 或 permissions。
 
 ## 步骤

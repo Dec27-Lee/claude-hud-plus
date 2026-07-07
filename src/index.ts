@@ -9,18 +9,33 @@ import { getClaudeCodeVersion } from "./version.js";
 import { getMemoryUsage } from "./memory.js";
 import { resolveEffortLevel } from "./effort.js";
 import { applyContextWindowFallback } from "./context-cache.js";
-import { getUsageFromExternalSnapshot } from "./external-usage.js";
+import { getUsageFromExternalSnapshot, writeExternalUsageSnapshot } from "./external-usage.js";
 import { setLanguage, t } from "./i18n/index.js";
 import type { RenderContext } from "./types.js";
 
-export { getUsageFromExternalSnapshot } from "./external-usage.js";
+export { getUsageFromExternalSnapshot, writeExternalUsageSnapshot } from "./external-usage.js";
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
+
+/**
+ * Returns true when the HUD is disabled for this invocation via the
+ * CLAUDE_HUD_DISABLE environment variable. Any non-blank value other than an
+ * explicit negative (`0`, `false`, `off`, `no`, case-insensitive) disables the
+ * HUD, so users can launch sessions without it while keeping statusLine config.
+ */
+export function isHudDisabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const value = env.CLAUDE_HUD_DISABLE?.trim().toLowerCase();
+  if (value === undefined || value === "") {
+    return false;
+  }
+  return value !== "0" && value !== "false" && value !== "off" && value !== "no";
+}
 
 export type MainDeps = {
   readStdin: typeof readStdin;
   getUsageFromStdin: typeof getUsageFromStdin;
   getUsageFromExternalSnapshot: typeof getUsageFromExternalSnapshot;
+  writeExternalUsageSnapshot: typeof writeExternalUsageSnapshot;
   parseTranscript: typeof parseTranscript;
   countConfigs: typeof countConfigs;
   getGitStatus: typeof getGitStatus;
@@ -36,10 +51,15 @@ export type MainDeps = {
 };
 
 export async function main(overrides: Partial<MainDeps> = {}): Promise<void> {
+  if (isHudDisabled()) {
+    return;
+  }
+
   const deps: MainDeps = {
     readStdin,
     getUsageFromStdin,
     getUsageFromExternalSnapshot,
+    writeExternalUsageSnapshot,
     parseTranscript,
     countConfigs,
     getGitStatus,
@@ -88,10 +108,32 @@ export async function main(overrides: Partial<MainDeps> = {}): Promise<void> {
       : null;
 
     let usageData: RenderContext["usageData"] = null;
-    if (config.display.showUsage !== false) {
-      usageData = deps.getUsageFromStdin(stdin);
+    const shouldReadUsage = config.display.showUsage !== false;
+    const shouldWriteUsage = Boolean(config.display.externalUsageWritePath);
+    const stdinUsage = shouldReadUsage || shouldWriteUsage
+      ? deps.getUsageFromStdin(stdin)
+      : null;
+
+    if (shouldWriteUsage && stdinUsage) {
+      deps.writeExternalUsageSnapshot(config, stdinUsage, deps.now());
+    }
+
+    if (shouldReadUsage) {
+      usageData = stdinUsage;
       if (!usageData) {
         usageData = deps.getUsageFromExternalSnapshot(config, deps.now());
+      } else if (config.display.externalUsagePath) {
+        const ext = deps.getUsageFromExternalSnapshot(config, deps.now());
+        if (ext != null) {
+          usageData = {
+            ...usageData,
+            ...(ext.balanceLabel != null && { balanceLabel: ext.balanceLabel }),
+            ...(usageData.sevenDay == null && ext.sevenDay != null && {
+              sevenDay: ext.sevenDay,
+              sevenDayResetAt: ext.sevenDayResetAt ?? null,
+            }),
+          };
+        }
       }
     }
 

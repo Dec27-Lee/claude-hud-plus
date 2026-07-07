@@ -106,7 +106,7 @@ const groupLabels: Record<string, string> = {
 };
 
 const itemConfigPaths: Record<string, string[]> = {
-  model: ['display.modelFormat', 'display.modelOverride'],
+  model: ['display.modelFormat', 'display.showProvider', 'display.providerName', 'display.modelOverride'],
   contextBar: ['display.autocompactBuffer', 'display.contextWarningThreshold', 'display.contextCriticalThreshold'],
   contextValue: ['display.contextValue', 'display.autocompactBuffer', 'display.contextWarningThreshold', 'display.contextCriticalThreshold'],
   project: ['pathLevels'],
@@ -145,6 +145,7 @@ const itemConfigPaths: Record<string, string[]> = {
     'display.promptCacheTtlSeconds',
   ],
   sessionTime: ['display.showSessionStartDate', 'display.showLastResponseAt'],
+  compactions: ['display.showCompactions'],
   customLine: ['display.customLine'],
 };
 
@@ -173,6 +174,7 @@ const rowPresenceFieldPaths: Record<string, string[]> = {
   tools: ['display.showTools'],
   agents: ['display.showAgents'],
   todos: ['display.showTodos'],
+  compactions: ['display.showCompactions'],
 };
 
 const activityInspectorSections: InspectorSection[] = [

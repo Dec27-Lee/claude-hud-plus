@@ -318,6 +318,8 @@ ANTHROPIC_DEFAULT_*_MODEL
 }
 ```
 
+`CLAUDE_HUD_DISABLE` 可用于临时关闭本会话 HUD 输出；`CLAUDE_HUD_ALLOW_EXTRA_CMD` 只有在用户明确理解 `--extra-cmd` 会执行本地命令并主动要求时才写入。不要在 setup 默认配置里启用它们。
+
 终端宽度默认由 statusLine 命令动态探测，不要把固定宽度写入 settings env。
 
 ---

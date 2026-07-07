@@ -68,10 +68,14 @@ test('loadConfig returns valid config structure', async () => {
   assert.equal(typeof config.display.promptCacheTtlSeconds, 'number');
   assert.equal(typeof config.display.showCost, 'boolean');
   assert.equal(typeof config.display.showOutputStyle, 'boolean');
+  assert.equal(typeof config.display.showCompactions, 'boolean');
   assert.equal(typeof config.display.externalUsagePath, 'string');
+  assert.equal(typeof config.display.externalUsageWritePath, 'string');
   assert.equal(typeof config.display.externalUsageFreshnessMs, 'number');
   assert.ok(['full', 'compact', 'short'].includes(config.display.modelFormat), 'modelFormat should be valid');
   assert.equal(typeof config.display.modelOverride, 'string', 'modelOverride should be string');
+  assert.equal(typeof config.display.showProvider, 'boolean');
+  assert.equal(typeof config.display.providerName, 'string');
   assert.equal(typeof config.colors, 'object');
   for (const key of ['context', 'usage', 'warning', 'usageWarning', 'critical', 'model', 'project', 'git', 'gitBranch', 'label', 'labelTitle', 'labelValue', 'custom']) {
     const t = typeof config.colors[key];
@@ -270,6 +274,7 @@ test('mergeConfig preserves modelOverride and truncates long values', () => {
 test('mergeConfig defaults external usage fallback settings', () => {
   const config = mergeConfig({});
   assert.equal(config.display.externalUsagePath, '');
+  assert.equal(config.display.externalUsageWritePath, '');
   assert.equal(config.display.externalUsageFreshnessMs, 300000);
 });
 
@@ -277,10 +282,12 @@ test('mergeConfig preserves valid external usage fallback settings', () => {
   const config = mergeConfig({
     display: {
       externalUsagePath: ' /tmp/usage.json ',
+      externalUsageWritePath: ' /tmp/hud-usage.json ',
       externalUsageFreshnessMs: 12345,
     },
   });
   assert.equal(config.display.externalUsagePath, '/tmp/usage.json');
+  assert.equal(config.display.externalUsageWritePath, '/tmp/hud-usage.json');
   assert.equal(config.display.externalUsageFreshnessMs, 12345);
 });
 
@@ -288,11 +295,35 @@ test('mergeConfig sanitizes invalid external usage fallback settings', () => {
   const config = mergeConfig({
     display: {
       externalUsagePath: 123,
+      externalUsageWritePath: null,
       externalUsageFreshnessMs: -10,
     },
   });
   assert.equal(config.display.externalUsagePath, '');
+  assert.equal(config.display.externalUsageWritePath, '');
   assert.equal(config.display.externalUsageFreshnessMs, 0);
+});
+
+test('mergeConfig defaults provider and compaction display settings', () => {
+  const config = mergeConfig({});
+  assert.equal(config.display.showProvider, false);
+  assert.equal(config.display.providerName, '');
+  assert.equal(config.display.showCompactions, false);
+});
+
+test('mergeConfig preserves provider and compaction display settings', () => {
+  const providerName = ' proxy-provider '.repeat(5);
+  const config = mergeConfig({
+    display: {
+      showProvider: true,
+      providerName,
+      showCompactions: true,
+    },
+  });
+
+  assert.equal(config.display.showProvider, true);
+  assert.equal(config.display.providerName, providerName.trim().slice(0, 40));
+  assert.equal(config.display.showCompactions, true);
 });
 
 test('mergeConfig falls back to empty for non-string modelOverride', () => {

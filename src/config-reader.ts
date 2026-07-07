@@ -4,6 +4,7 @@ import * as os from 'os';
 import { createHash } from 'node:crypto';
 import { createDebug } from './debug.js';
 import { getClaudeConfigDir, getClaudeConfigJsonPath, getHudPluginDir } from './claude-config-dir.js';
+import { writePrivateFile } from './utils/private-cache.js';
 
 const debug = createDebug('config');
 
@@ -278,11 +279,10 @@ function readConfigCache(cacheKey: Pick<ConfigCacheKey, 'cwd' | 'claudeConfigDir
 function writeConfigCache(key: ConfigCacheKey, data: ConfigCounts, homeDir: string): void {
   try {
     const cachePath = getConfigCachePath(key.cwd, key.claudeConfigDir, homeDir);
-    fs.mkdirSync(path.dirname(cachePath), { recursive: true });
     const payload: ConfigCacheFile = { key, data };
-    fs.writeFileSync(cachePath, JSON.stringify(payload), 'utf8');
-  } catch {
-    // Cache write failures are non-fatal.
+    writePrivateFile(cachePath, JSON.stringify(payload));
+  } catch (err) {
+    debug('Failed to write config cache:', err instanceof Error ? err.message : err);
   }
 }
 

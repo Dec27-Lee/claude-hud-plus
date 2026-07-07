@@ -173,6 +173,7 @@ export function createPreviewContext(config: HudConfig, overrides?: { stdin?: Pa
     sessionStart: new Date(Date.now() - 36 * 60 * 1000),
     sessionName: 'Claude HUD Plus UI',
     lastAssistantResponseAt: new Date(Date.now() - 45 * 1000),
+    compactionCount: 2,
     sessionTokens: {
       inputTokens: 11400000,
       outputTokens: 378000,

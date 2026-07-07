@@ -3,6 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { getHudPluginDir } from "./claude-config-dir.js";
+import { ensurePrivateDir, writePrivateFile } from "./utils/private-cache.js";
 import type { StdinData } from "./types.js";
 
 const CACHE_DIRNAME = "context-cache";
@@ -126,9 +127,7 @@ function writeCache(
       return;
     }
     const cacheDir = path.dirname(cachePath);
-    if (!fs.existsSync(cacheDir)) {
-      fs.mkdirSync(cacheDir, { recursive: true });
-    }
+    ensurePrivateDir(cacheDir);
     const payload: ContextCache = {
       used_percentage: contextWindow.used_percentage ?? 0,
       remaining_percentage: contextWindow.remaining_percentage ?? null,
@@ -137,7 +136,7 @@ function writeCache(
       saved_at: now,
       session_name: sessionName ?? null,
     };
-    fs.writeFileSync(cachePath, JSON.stringify(payload), "utf8");
+    writePrivateFile(cachePath, JSON.stringify(payload));
     const timestampSeconds = now / 1000;
     fs.utimesSync(cachePath, timestampSeconds, timestampSeconds);
   } catch {

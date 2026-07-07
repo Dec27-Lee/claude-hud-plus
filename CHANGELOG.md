@@ -2,6 +2,34 @@
 
 本文件记录 Claude HUD Plus 的重要变更。
 
+## [0.3.0] - 2026-07-07
+
+### 已新增
+
+- 同步上游 v0.2.0 及之后的关键能力：`CLAUDE_HUD_DISABLE` 会话级禁用、显式 opt-in 的 `--extra-cmd`、供应商标签显示、压缩次数组件和外部使用率快照读写。
+- 新增 `display.showProvider` / `display.providerName`，可将 Bedrock、Vertex、Enterprise、CCR provider 或自定义供应商标签显示在模型名前。
+- 新增 `compactions` row item 与 `display.showCompactions`，可显示当前 transcript 中 compact boundary 的累计次数。
+- 新增 `display.externalUsageWritePath`，可把 Claude Code stdin 中的 `rate_limits` 写为私有本地 JSON 快照，供其他终端或侧车进程读取。
+
+### 已变更
+
+- `display.externalUsagePath` 现在只接受绝对路径；当 stdin 只包含 5 小时窗口时，可从外部新鲜快照补齐 7 天窗口和 `balance_label`。
+- `--extra-cmd` 默认不再执行，必须先设置 `CLAUDE_HUD_ALLOW_EXTRA_CMD=1` 才会解析并运行。
+- Opus 4.5 及后续 Opus 4.x 价格估算改用上游新价格规则。
+- 输出速度在 `output_tokens` 缺失时，会按 transcript 文件增长量估算回退速度。
+- 配置缓存、transcript 缓存、速度缓存和版本缓存改用尽力私有权限写入。
+
+### 已修复
+
+- 修复外部使用率相对路径可能被误读的问题，降低读取非预期工作区文件的风险。
+- 修复 Windows 测试中依赖 POSIX 文件权限位导致的跨平台失败。
+- 修复上游同步后 Git rename 测试在 Windows 无 `mkdir` 可执行文件时失败的问题。
+
+### 已测试
+
+- 完整通过 `npm test`：648 项测试，647 项通过，1 项按平台跳过。
+- 新增/更新 extra-cmd、外部使用率、禁用开关、使用率合并、Opus 4.5 估价、provider、compactions、UI 预览和 Windows Git rename 回归测试。
+
 ## [0.2.5] - 2026-06-10
 
 ### 已修复

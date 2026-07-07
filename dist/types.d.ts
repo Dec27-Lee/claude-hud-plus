@@ -113,6 +113,7 @@ export interface TranscriptData {
     sessionTokens?: SessionTokenUsage;
     lastCompactBoundaryAt?: Date;
     lastCompactPostTokens?: number;
+    compactionCount?: number;
 }
 export interface RenderContext {
     stdin: StdinData;

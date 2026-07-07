@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_CONFIG } from "../dist/config.js";
 import { setLanguage } from "../dist/i18n/index.js";
-import { formatSessionDuration, main } from "../dist/index.js";
+import { formatSessionDuration, isHudDisabled, main } from "../dist/index.js";
 
 function restoreEnvVar(name, value) {
   if (value === undefined) {
@@ -92,6 +92,37 @@ async function createTempConfigDir(config = {}) {
 }
 
 setLanguage("en");
+
+test("isHudDisabled treats affirmative values as disabled", () => {
+  for (const value of ["1", "true", "TRUE", "yes", "on", " 1 ", "\ttrue"]) {
+    assert.equal(isHudDisabled({ CLAUDE_HUD_DISABLE: value }), true, `value=${JSON.stringify(value)}`);
+  }
+});
+
+test("isHudDisabled keeps HUD enabled for unset, blank, and explicit negatives", () => {
+  for (const env of [{}, { CLAUDE_HUD_DISABLE: "" }, { CLAUDE_HUD_DISABLE: " " }, { CLAUDE_HUD_DISABLE: "0" }, { CLAUDE_HUD_DISABLE: "false" }, { CLAUDE_HUD_DISABLE: "OFF" }, { CLAUDE_HUD_DISABLE: "no" }]) {
+    assert.equal(isHudDisabled(env), false, `env=${JSON.stringify(env)}`);
+  }
+});
+
+test("main exits before any work when CLAUDE_HUD_DISABLE=1", async () => {
+  const original = process.env.CLAUDE_HUD_DISABLE;
+  process.env.CLAUDE_HUD_DISABLE = "1";
+  const calls = [];
+  try {
+    await main({
+      readStdin: async () => {
+        calls.push("readStdin");
+        return null;
+      },
+      render: () => calls.push("render"),
+      log: (...args) => calls.push(["log", ...args]),
+    });
+  } finally {
+    restoreEnvVar("CLAUDE_HUD_DISABLE", original);
+  }
+  assert.deepEqual(calls, []);
+});
 
 test("formatSessionDuration returns empty string without session start", () => {
   assert.equal(formatSessionDuration(undefined, () => 0), "");
@@ -387,6 +418,46 @@ test("main prefers stdin usage over external usage fallback", async () => {
     sevenDay: 55,
     fiveHourResetAt: new Date(1710000000 * 1000),
     sevenDayResetAt: new Date(1710600000 * 1000),
+  });
+});
+
+test("main fills missing seven-day usage and balance label from external snapshot", async () => {
+  let renderedContext;
+  let externalCalls = 0;
+  const externalUsage = {
+    fiveHour: 99,
+    sevenDay: 84,
+    fiveHourResetAt: null,
+    sevenDayResetAt: new Date("2026-04-27T12:00:00.000Z"),
+    balanceLabel: "¥6.35",
+  };
+
+  await main({
+    readStdin: async () => makeStdin({
+      rate_limits: {
+        five_hour: { used_percentage: 21.9, resets_at: 1710000000 },
+      },
+    }),
+    parseTranscript: async () => makeTranscript(),
+    countConfigs: async () => makeCounts(),
+    loadConfig: async () => makeConfig({ display: { showUsage: true, externalUsagePath: "/tmp/usage.json" } }),
+    getGitStatus: async () => null,
+    getUsageFromExternalSnapshot: () => {
+      externalCalls += 1;
+      return externalUsage;
+    },
+    render: (ctx) => {
+      renderedContext = ctx;
+    },
+  });
+
+  assert.equal(externalCalls, 1);
+  assert.deepEqual(renderedContext?.usageData, {
+    fiveHour: 22,
+    sevenDay: 84,
+    fiveHourResetAt: new Date(1710000000 * 1000),
+    sevenDayResetAt: new Date("2026-04-27T12:00:00.000Z"),
+    balanceLabel: "¥6.35",
   });
 });
 

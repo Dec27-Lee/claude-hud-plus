@@ -7,7 +7,7 @@ A Claude Code plugin that shows what's happening — context usage, active tools
 <img width="1785" height="1349" alt="image" src="https://github.com/user-attachments/assets/6924c0e1-70f6-42d2-8166-862d30e8ee75" />
 
 
-> 🌐 English | [中文文档](README.zh.md)
+> 🌐 English | [中文文档](README.md)
 
 ## Plus additions
 
@@ -16,13 +16,21 @@ Claude HUD Plus keeps the upstream Claude HUD codebase as its baseline, then add
 - **Routed model display**: when Claude Code's `ANTHROPIC_BASE_URL` / `ANTHROPIC_API_BASE_URL` matches the `HOST` / `PORT` in the CCR config, the HUD reads the actual model selected by the router from the current session's `ccr-model.json`.
 - **Context window override**: set `CLAUDE_HUD_CONTEXT_WINDOW_SIZE=270000` or another positive integer to override the displayed context window size and recompute usage percentage.
 - **Terminal width stability**: terminal width is detected dynamically by default; set `maxWidth` to a positive number to render at a fixed width.
+- **Upstream v0.3 sync**: session-level disable, explicit opt-in for `--extra-cmd`, external usage snapshot read/write, provider labels, compaction count, Opus 4.5+ pricing, and transcript-growth speed fallback.
 
 Routed model display does not require a manual enable/disable switch. The HUD compares Claude Code's current request URL with the CCR listener in `~/.claude-code-router/config.json`; it only reads the current session's router model state when the current session is confirmed to be using CCR. Before the first routed request in a fresh session, the model component shows `Routing...`; after token activity begins, a missing session state file shows `CCR model hook missing: run /claude-hud-plus:setup` instead of misleadingly showing Claude Code's requested model as the routed model.
 
 Optional environment variables:
 
 ```bash
+# Override the displayed context window size
 CLAUDE_HUD_CONTEXT_WINDOW_SIZE=270000
+
+# Disable HUD output for the current session (1/true/yes/on are accepted)
+CLAUDE_HUD_DISABLE=1
+
+# Allow local --extra-cmd execution; without this opt-in --extra-cmd is ignored
+CLAUDE_HUD_ALLOW_EXTRA_CMD=1
 ```
 
 The router layer must write session-level state files for the HUD to show actual routed models. Claude HUD Plus reads this contract but does not silently patch global `node_modules` or router bundles by default. To enable the CCR session-model hook, run `/claude-hud-plus:setup` and confirm the prompt.
@@ -203,6 +211,8 @@ Chinese HUD labels are available as an explicit opt-in. English stays the defaul
 | `gitStatus.showFileStats` | boolean | false | Show file change counts `!M +A ✘D ?U` |
 | `gitStatus.branchOverflow` | `truncate` \| `wrap` | `truncate` | Keep current truncation behavior or let the git block wrap onto its own line boundary when possible |
 | `display.showModel` | boolean | true | Show model name `[Opus]` |
+| `display.showProvider` | boolean | false | Put the provider label before the model, for example `[Bedrock | Opus]` or `[openrouter | gpt-5.5]` |
+| `display.providerName` | string | `""` | Manual provider label; when empty, HUD uses detected Bedrock / Vertex / Enterprise / CCR provider values |
 | `display.showAddedDirs` | boolean | true | Show extra workspace directories from `/add-dir` (e.g. `+sparkle +lib-foo`); empty array renders nothing. In both layouts at most 5 dirs render (overflow shown as `+N more`) and basenames are truncated to 24 chars with `…` |
 | `display.addedDirsLayout` | `inline` \| `line` | `inline` | `inline` puts dirs next to the project name with a `+name` prefix per dir; `line` renders them on a separate `Added dirs: name1, name2` line (no `+` prefix, comma-separated) |
 | `display.showContextBar` | boolean | true | Show visual context bar `████░░░░░░` |
@@ -219,7 +229,8 @@ Chinese HUD labels are available as an explicit opt-in. English stays the defaul
 | `display.showResetLabel` | boolean | true | Show the `resets in` prefix before usage countdowns |
 | `display.timeFormat` | `relative` \| `absolute` \| `both` | `relative` | How reset times are shown in usage windows: countdown only (`resets in 2h 30m`), wall-clock time (`resets at 14:30`), or both (`resets in 2h 30m, at 14:30`) |
 | `display.sevenDayThreshold` | 0-100 | 80 | Show 7-day usage when >= threshold (0 = always) |
-| `display.externalUsagePath` | string | `""` | Optional path to a local usage snapshot file used only when stdin `rate_limits` are missing |
+| `display.externalUsagePath` | string | `""` | Optional absolute path to a local usage snapshot; used as a fallback when stdin is missing and to fill missing 7-day usage or balance labels |
+| `display.externalUsageWritePath` | string | `""` | Optional absolute `.json` path to write stdin `rate_limits` as a private local snapshot; the parent directory must already exist |
 | `display.externalUsageFreshnessMs` | number | `300000` | Maximum allowed age for the external usage snapshot before it is ignored |
 | `display.showTokenBreakdown` | boolean | true | Show token details at high context (85%+) |
 | `display.showTools` | boolean | true | Show the standalone `"tools"` row item when `rows` uses it directly; does not affect the `activity` combo component |
@@ -229,6 +240,7 @@ Chinese HUD labels are available as an explicit opt-in. English stays the defaul
 | `display.showSessionTokens` | boolean | true | Show cumulative session tokens; the default third row uses this component |
 | `display.showSessionStartDate` | boolean | false | Show the transcript session start timestamp |
 | `display.showLastResponseAt` | boolean | false | Show how long ago the last assistant response was written |
+| `display.showCompactions` | boolean | false | Show the session compact boundary count when `rows` includes `"compactions"` |
 | `display.showClaudeCodeVersion` | boolean | false | Show the installed Claude Code version, e.g. `CC v2.1.81` |
 | `display.showMemoryUsage` | boolean | false | Show an approximate system RAM usage row when `"memory"` is included in `rows` |
 | `display.showPromptCache` | boolean | false | Show a prompt cache countdown based on the last assistant response timestamp in the transcript |
@@ -265,9 +277,11 @@ Usage data is available by default when Claude Code provides subscriber `rate_li
 
 Set `display.usageValue` to `remaining` to show quota left instead of quota used. Warning colors and 7-day threshold checks still use the underlying used percentage.
 
-ClaudeHUD prefers the official statusline stdin payload. If `rate_limits` are missing, you can opt into a local sidecar fallback by setting `display.externalUsagePath` to a JSON snapshot written by another tool such as a proxy. Stdin still wins whenever both sources exist.
+ClaudeHUD prefers the official statusline stdin payload. If `rate_limits` are missing, you can opt into a local sidecar fallback by setting `display.externalUsagePath` to an absolute JSON snapshot written by another tool such as a proxy. When stdin and a fresh snapshot both exist, the 5-hour window stays sourced from stdin; HUD only fills missing 7-day usage or `balance_label` from the snapshot.
 
-The fallback snapshot must be fresh enough (`display.externalUsageFreshnessMs`) and include valid `updated_at`, plus a `five_hour` window, `seven_day` window, or `balance_label`. `balance_label` is optional text for prepaid provider balances; it is trimmed, length-limited, and sanitized before display. Invalid JSON, stale files, or invalid timestamps are ignored quietly.
+The fallback snapshot must be fresh enough (`display.externalUsageFreshnessMs`) and include valid `updated_at`, plus a `five_hour` window, `seven_day` window, or `balance_label`. `balance_label` is optional text for prepaid provider balances; it is trimmed, length-limited, and sanitized before display. Invalid JSON, stale files, relative paths, or invalid timestamps are ignored quietly.
+
+Set `display.externalUsageWritePath` to an absolute `.json` path if you want this HUD instance to write Claude Code stdin `rate_limits` for another terminal or sidecar process. The parent directory must already exist; the HUD writes a best-effort private atomic snapshot and ignores relative paths, non-JSON paths, or missing parent directories.
 
 Free/weekly-only accounts render the weekly window by itself instead of showing a ghost `5h: --` placeholder.
 

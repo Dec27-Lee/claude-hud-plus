@@ -421,7 +421,7 @@ test('resolveSessionCost falls back to transcript estimation when native cost is
 
   assert.ok(cost, 'expected fallback estimate');
   assert.equal(cost?.source, 'estimate');
-  assert.equal(formatUsd(cost?.totalUsd ?? 0), '$5.47');
+  assert.equal(formatUsd(cost?.totalUsd ?? 0), '$1.82');
 });
 
 test('resolveSessionCost ignores native cost for provider-routed sessions', () => {
@@ -593,6 +593,7 @@ test('parseTranscript records the most recent compact_boundary and postTokens', 
     const result = await parseTranscript(filePath);
     assert.equal(result.lastCompactBoundaryAt?.toISOString(), '2024-01-01T00:10:00.000Z');
     assert.equal(result.lastCompactPostTokens, 12345);
+    assert.equal(result.compactionCount, 2);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -622,6 +623,7 @@ test('parseTranscript ignores compact_boundary entries without a valid timestamp
     const result = await parseTranscript(filePath);
     assert.equal(result.lastCompactBoundaryAt, undefined);
     assert.equal(result.lastCompactPostTokens, undefined);
+    assert.equal(result.compactionCount, 0);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

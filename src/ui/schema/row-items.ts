@@ -18,6 +18,7 @@ export const ROW_ITEM_KEYS = [
   'todos',
   'activity',
   'sessionTime',
+  'compactions',
   'customLine',
 ] as const satisfies readonly HudRowItem[];
 
@@ -38,5 +39,6 @@ export const ROW_ITEM_REGISTRY = {
   todos: { label: '待办进度', group: 'activity', configPath: 'display.showTodos', previewKind: 'line' },
   activity: { label: '活动组合行', group: 'activity', configPath: 'activityLine', previewKind: 'line' },
   sessionTime: { label: '会话时间', group: 'time', configPath: 'display.showSessionStartDate/display.showLastResponseAt', previewKind: 'line' },
+  compactions: { label: '压缩次数', group: 'time', configPath: 'display.showCompactions', previewKind: 'line' },
   customLine: { label: '自定义短语', group: 'custom', configPath: 'display.customLine', previewKind: 'line' },
 } as const satisfies Record<HudRowItem, RowItemSchema>;

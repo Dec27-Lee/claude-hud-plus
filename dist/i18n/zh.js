@@ -14,6 +14,7 @@ export const zh = {
     "label.lastReply": "上次回复",
     "label.addedDirs": "添加目录",
     "label.outputStyle": "样式",
+    "label.compactions": "压缩次数",
     // Status
     "status.limitReached": "已达上限",
     "status.limitShort": "上限",

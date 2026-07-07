@@ -17,6 +17,7 @@ import {
   renderPromptCacheLine,
   renderSessionTimeLine,
   renderSessionTokensLine,
+  renderCompactionsLine,
   renderUsageLine,
 } from './lines/index.js';
 import { renderTodosLine } from './todos-line.js';
@@ -58,6 +59,8 @@ export function renderRowItem(ctx: RenderContext, item: HudRowItem, maxWidth?: n
       return renderActivityLine(ctx, maxWidth);
     case 'sessionTime':
       return renderSessionTimeLine(ctx);
+    case 'compactions':
+      return renderCompactionsLine(ctx);
     case 'customLine':
       return ctx.config.display.customLine
         ? customColor(ctx.config.display.customLine, ctx.config.colors)

@@ -1,7 +1,7 @@
 import { custom as customColor } from './colors.js';
 import { renderActivityLine } from './activity-line.js';
 import { renderAgentsPart } from './agents-line.js';
-import { renderAddedDirsLine, renderAddedDirsPart, renderContextBarPart, renderContextValuePart, renderEnvironmentLine, renderGitPart, renderMemoryLine, renderModelPart, renderProjectPart, renderPromptCacheLine, renderSessionTimeLine, renderSessionTokensLine, renderUsageLine, } from './lines/index.js';
+import { renderAddedDirsLine, renderAddedDirsPart, renderContextBarPart, renderContextValuePart, renderEnvironmentLine, renderGitPart, renderMemoryLine, renderModelPart, renderProjectPart, renderPromptCacheLine, renderSessionTimeLine, renderSessionTokensLine, renderCompactionsLine, renderUsageLine, } from './lines/index.js';
 import { renderTodosLine } from './todos-line.js';
 import { renderToolsLine } from './tools-line.js';
 export function renderRowItem(ctx, item, maxWidth) {
@@ -40,6 +40,8 @@ export function renderRowItem(ctx, item, maxWidth) {
             return renderActivityLine(ctx, maxWidth);
         case 'sessionTime':
             return renderSessionTimeLine(ctx);
+        case 'compactions':
+            return renderCompactionsLine(ctx);
         case 'customLine':
             return ctx.config.display.customLine
                 ? customColor(ctx.config.display.customLine, ctx.config.colors)

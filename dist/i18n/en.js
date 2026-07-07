@@ -14,6 +14,7 @@ export const en = {
     "label.lastReply": "Last reply",
     "label.addedDirs": "Added dirs",
     "label.outputStyle": "style",
+    "label.compactions": "Compactions",
     // Status
     "status.limitReached": "Limit reached",
     "status.limitShort": "Limit",

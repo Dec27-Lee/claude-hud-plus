@@ -251,6 +251,64 @@ test('render model item shows routed model without CCR provider suffix', async (
   }
 });
 
+test('render model item prefixes CCR provider when enabled', async () => {
+  const env = snapshotRouterEnv();
+  const { root, transcriptPath } = await createCcrHome({ writeSessionState: true });
+
+  try {
+    process.env.HOME = root;
+    process.env.USERPROFILE = root;
+    process.env.ANTHROPIC_BASE_URL = 'http://127.0.0.1:3456';
+
+    const ctx = baseContext();
+    ctx.config = mergeConfig({
+      rows: [['model']],
+      rowOverflow: 'truncate',
+      display: { showProvider: true },
+    });
+    ctx.stdin.transcript_path = transcriptPath;
+
+    assert.deepEqual(captureRenderLines(ctx), ['[openrouter | gpt-5.5]']);
+  } finally {
+    restoreRouterEnv(env);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('renderSessionLine uses manual provider prefix when enabled', () => {
+  const ctx = baseContext();
+  ctx.config.display.showProvider = true;
+  ctx.config.display.providerName = 'CCR';
+
+  const line = stripAnsi(renderSessionLine(ctx));
+
+  assert.ok(line.includes('[CCR | Opus]'), `expected manual provider prefix, got: ${line}`);
+});
+
+test('render rows layout renders compaction count row when enabled', () => {
+  const ctx = baseContext();
+  ctx.config = mergeConfig({
+    rows: [['compactions']],
+    rowOverflow: 'truncate',
+    display: { showCompactions: true },
+  });
+  ctx.transcript.compactionCount = 2;
+
+  assert.deepEqual(captureRenderLines(ctx), ['Compactions: 2']);
+});
+
+test('render rows layout hides compaction count row when count is zero', () => {
+  const ctx = baseContext();
+  ctx.config = mergeConfig({
+    rows: [['compactions']],
+    rowOverflow: 'truncate',
+    display: { showCompactions: true },
+  });
+  ctx.transcript.compactionCount = 0;
+
+  assert.deepEqual(captureRenderLines(ctx), []);
+});
+
 test('render rows layout keeps agents item on one configured row', () => {
   const ctx = baseContext();
   ctx.config = mergeConfig({
@@ -1081,7 +1139,7 @@ test('renderProjectLine falls back to an estimate when native cost is absent', (
   };
 
   const line = stripAnsi(renderProjectLine(ctx));
-  assert.ok(line.includes('Est. $5.47'), `expected fallback estimate, got: ${line}`);
+  assert.ok(line.includes('Est. $1.82'), `expected fallback estimate, got: ${line}`);
 });
 
 test('renderProjectLine hides cost for provider-routed sessions', () => {

@@ -1,4 +1,4 @@
-export declare const ROW_ITEM_KEYS: readonly ["model", "contextBar", "contextValue", "project", "git", "addedDirs", "sessionTokens", "usage", "promptCache", "memory", "environment", "tools", "agents", "todos", "activity", "sessionTime", "customLine"];
+export declare const ROW_ITEM_KEYS: readonly ["model", "contextBar", "contextValue", "project", "git", "addedDirs", "sessionTokens", "usage", "promptCache", "memory", "environment", "tools", "agents", "todos", "activity", "sessionTime", "compactions", "customLine"];
 export declare const ROW_ITEM_REGISTRY: {
     readonly model: {
         readonly label: "模型名";
@@ -94,6 +94,12 @@ export declare const ROW_ITEM_REGISTRY: {
         readonly label: "会话时间";
         readonly group: "time";
         readonly configPath: "display.showSessionStartDate/display.showLastResponseAt";
+        readonly previewKind: "line";
+    };
+    readonly compactions: {
+        readonly label: "压缩次数";
+        readonly group: "time";
+        readonly configPath: "display.showCompactions";
         readonly previewKind: "line";
     };
     readonly customLine: {

@@ -21,3 +21,16 @@ test('renderPreview uses draft config and respects terminal width', () => {
   assert.match(result.html, /<pre/);
   assert.match(result.html, /<span style=/);
 });
+
+test('renderPreview includes compactions row sample when enabled', () => {
+  const result = renderPreview({
+    config: {
+      rows: [['compactions']],
+      rowOverflow: 'truncate',
+      display: { showCompactions: true },
+    },
+    terminalWidth: 80,
+  });
+
+  assert.equal(result.plainText, 'Compactions: 2');
+});

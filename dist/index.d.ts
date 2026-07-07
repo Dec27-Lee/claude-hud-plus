@@ -8,12 +8,20 @@ import { parseExtraCmdArg, runExtraCmd } from "./extra-cmd.js";
 import { getClaudeCodeVersion } from "./version.js";
 import { getMemoryUsage } from "./memory.js";
 import { applyContextWindowFallback } from "./context-cache.js";
-import { getUsageFromExternalSnapshot } from "./external-usage.js";
-export { getUsageFromExternalSnapshot } from "./external-usage.js";
+import { getUsageFromExternalSnapshot, writeExternalUsageSnapshot } from "./external-usage.js";
+export { getUsageFromExternalSnapshot, writeExternalUsageSnapshot } from "./external-usage.js";
+/**
+ * Returns true when the HUD is disabled for this invocation via the
+ * CLAUDE_HUD_DISABLE environment variable. Any non-blank value other than an
+ * explicit negative (`0`, `false`, `off`, `no`, case-insensitive) disables the
+ * HUD, so users can launch sessions without it while keeping statusLine config.
+ */
+export declare function isHudDisabled(env?: NodeJS.ProcessEnv): boolean;
 export type MainDeps = {
     readStdin: typeof readStdin;
     getUsageFromStdin: typeof getUsageFromStdin;
     getUsageFromExternalSnapshot: typeof getUsageFromExternalSnapshot;
+    writeExternalUsageSnapshot: typeof writeExternalUsageSnapshot;
     parseTranscript: typeof parseTranscript;
     countConfigs: typeof countConfigs;
     getGitStatus: typeof getGitStatus;

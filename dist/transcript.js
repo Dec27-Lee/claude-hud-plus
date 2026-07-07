@@ -4,7 +4,8 @@ import * as path from 'node:path';
 import * as readline from 'readline';
 import { createHash } from 'node:crypto';
 import { getHudPluginDir } from './claude-config-dir.js';
-const TRANSCRIPT_CACHE_VERSION = 5;
+import { writePrivateFile } from './utils/private-cache.js';
+const TRANSCRIPT_CACHE_VERSION = 6;
 const TRANSCRIPT_CACHE_TAIL_BYTES = 4096;
 let createReadStreamImpl = fs.createReadStream;
 function normalizeTokenCount(value) {
@@ -71,6 +72,7 @@ function serializeTranscriptData(data) {
         sessionTokens: data.sessionTokens,
         lastCompactBoundaryAt: data.lastCompactBoundaryAt?.toISOString(),
         lastCompactPostTokens: data.lastCompactPostTokens,
+        compactionCount: data.compactionCount,
     };
 }
 function deserializeTranscriptData(data) {
@@ -92,6 +94,9 @@ function deserializeTranscriptData(data) {
         sessionTokens: normalizeSessionTokens(data.sessionTokens),
         lastCompactBoundaryAt: data.lastCompactBoundaryAt ? new Date(data.lastCompactBoundaryAt) : undefined,
         lastCompactPostTokens: typeof data.lastCompactPostTokens === 'number' ? data.lastCompactPostTokens : undefined,
+        compactionCount: typeof data.compactionCount === 'number' && Number.isFinite(data.compactionCount)
+            ? Math.max(0, Math.trunc(data.compactionCount))
+            : undefined,
     };
 }
 function readTranscriptCacheFile(transcriptPath) {
@@ -154,7 +159,6 @@ function canReuseTranscriptCacheIncrementally(transcriptPath, cache, state) {
 function writeTranscriptCache(transcriptPath, state, data, parserState) {
     try {
         const cachePath = getTranscriptCachePath(transcriptPath, os.homedir());
-        fs.mkdirSync(path.dirname(cachePath), { recursive: true });
         const payload = {
             version: TRANSCRIPT_CACHE_VERSION,
             transcriptPath: path.resolve(transcriptPath),
@@ -165,7 +169,7 @@ function writeTranscriptCache(transcriptPath, state, data, parserState) {
                 tailFingerprint: readTranscriptTailFingerprint(transcriptPath, state),
             },
         };
-        fs.writeFileSync(cachePath, JSON.stringify(payload), { encoding: 'utf8', mode: 0o600 });
+        writePrivateFile(cachePath, JSON.stringify(payload));
     }
     catch {
         // Cache failures are non-fatal; fall back to fresh parsing next time.
@@ -201,6 +205,7 @@ export async function parseTranscript(transcriptPath) {
     let customTitle;
     let lastCompactBoundaryAt;
     let lastCompactPostTokens;
+    let compactionCount = 0;
     let sessionTokens = {
         inputTokens: 0,
         outputTokens: 0,
@@ -226,6 +231,7 @@ export async function parseTranscript(transcriptPath) {
         customTitle = cached.parserState?.customTitle;
         lastCompactBoundaryAt = result.lastCompactBoundaryAt;
         lastCompactPostTokens = result.lastCompactPostTokens;
+        compactionCount = result.compactionCount ?? 0;
         sessionTokens = result.sessionTokens
             ? { ...result.sessionTokens }
             : sessionTokens;
@@ -266,6 +272,7 @@ export async function parseTranscript(transcriptPath) {
                 if (entry.type === 'system' && entry.subtype === 'compact_boundary') {
                     const ts = entry.timestamp ? new Date(entry.timestamp) : null;
                     if (ts && !Number.isNaN(ts.getTime())) {
+                        compactionCount += 1;
                         if (!lastCompactBoundaryAt || ts.getTime() > lastCompactBoundaryAt.getTime()) {
                             lastCompactBoundaryAt = ts;
                             const post = entry.compactMetadata?.postTokens;
@@ -321,6 +328,7 @@ export async function parseTranscript(transcriptPath) {
     result.sessionTokens = sessionTokens;
     result.lastCompactBoundaryAt = lastCompactBoundaryAt;
     result.lastCompactPostTokens = lastCompactPostTokens;
+    result.compactionCount = compactionCount;
     if (parsedCleanly) {
         writeTranscriptCache(canonicalTranscriptPath, transcriptState, result, {
             taskIdToIndex: Array.from(taskIdToIndex.entries()),

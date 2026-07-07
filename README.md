@@ -7,7 +7,7 @@ Claude HUD Plus 是一个基于官方 Claude HUD 的增强型 Claude Code 状态
 <img width="1785" height="1349" alt="image" src="https://github.com/user-attachments/assets/9654b425-4a96-4a5a-8275-c9195be1e8a4" />
 
 
-> 🌐 [英文 README](README.md) | 中文文档
+> 🌐 [English README](README.en.md) | 中文文档
 
 ## Plus 增强
 
@@ -16,13 +16,21 @@ Claude HUD Plus 保持上游 Claude HUD 代码作为基线，并增加面向路�
 - **真实路由模型显示**：当 Claude Code 的 `ANTHROPIC_BASE_URL` / `ANTHROPIC_API_BASE_URL` 与 CCR 配置的 `HOST` / `PORT` 匹配时，读取当前会话目录的 `ccr-model.json`。
 - **上下文窗口（context window）覆盖**：设置 `CLAUDE_HUD_CONTEXT_WINDOW_SIZE=270000` 可覆盖展示用上下文窗口，并重算使用百分比。
 - **终端宽度稳定性**：默认动态探测终端宽度；设置 `maxWidth` 为正数后按该固定宽度渲染。
+- **上游 v0.3 能力同步**：支持会话级禁用、显式 opt-in 的 `--extra-cmd`、外部用量快照读写、供应商标签、压缩次数、Opus 4.5+ 新价格和 transcript 增长速度回退。
 
 路由模型显示不需要额外配置开关。HUD 会自动对比 Claude Code 当前请求地址和 `~/.claude-code-router/config.json` 中的 CCR 监听地址；只有确认当前会话正在走 CCR 时，才读取当前会话级模型状态文件。新会话尚未发起首次路由请求时，模型组件会显示 `Routing...`；已有 Token 活动后如果仍缺少会话状态文件，才显示 `CCR真实模型未启用：运行 /claude-hud-plus:setup`，避免把 Claude Code 原始请求模型误显示为真实路由模型。
 
 可选环境变量：
 
 ```bash
+# 覆盖展示用上下文窗口大小
 CLAUDE_HUD_CONTEXT_WINDOW_SIZE=270000
+
+# 临时关闭本会话 HUD 输出（1/true/yes/on 均可）
+CLAUDE_HUD_DISABLE=1
+
+# 允许本地执行 --extra-cmd；未显式开启时 --extra-cmd 会被忽略
+CLAUDE_HUD_ALLOW_EXTRA_CMD=1
 ```
 
 路由层需要负责写入会话级状态文件；Claude HUD Plus 只读取约定文件，不默认静默修改全局 `node_modules` 或路由器打包文件。需要启用 CCR 会话模型 hook 时，运行 `/claude-hud-plus:setup` 并按提示确认。
@@ -198,6 +206,8 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 | `gitStatus.showFileStats` | boolean | false | 显示文件变更数量 `!M +A ✘D ?U` |
 | `gitStatus.branchOverflow` | `truncate` \| `wrap` | `truncate` | 保持当前截断行为，或在可能时让 git 块以自己的换行边界单独换到下一行 |
 | `display.showModel` | boolean | true | 显示模型名称 `[Opus]` |
+| `display.showProvider` | boolean | false | 将供应商标签放在模型名前，例如 `[Bedrock | Opus]` 或 `[openrouter | gpt-5.5]` |
+| `display.providerName` | string | `""` | 手动供应商标签；留空时使用自动识别的 Bedrock / Vertex / Enterprise / CCR provider |
 | `display.showAddedDirs` | boolean | true | 显示 `/add-dir` 添加的额外工作目录，例如 `+sparkle +lib-foo`；没有额外目录时不输出 |
 | `display.addedDirsLayout` | `inline` \| `line` | `inline` | `inline` 会把额外目录放在项目名旁边；`line` 会渲染为独立的 `Added dirs: name1, name2` 行 |
 | `display.showContextBar` | boolean | true | 显示可视化上下文进度条 `████░░░░░░` |
@@ -214,7 +224,8 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 | `display.showResetLabel` | boolean | true | 显示使用率倒计时前缀，例如中文 `后重置` 或英文 `resets in` |
 | `display.timeFormat` | `relative` \| `absolute` \| `both` | `relative` | 控制使用率重置时间的显示方式：仅倒计时（如 `2小时30分后重置`）、显示墙钟时间（如 `14:30 重置`），或同时显示两者 |
 | `display.sevenDayThreshold` | 0-100 | 80 | 当 7 天使用率 ≥ 阈值时显示（0 = 始终显示） |
-| `display.externalUsagePath` | string | `""` | 可选的本地使用率快照文件路径，仅在 stdin `rate_limits` 缺失时使用 |
+| `display.externalUsagePath` | string | `""` | 可选的本地使用率快照绝对路径；stdin 缺失时作为回退，stdin 缺少 7 天窗口或余额标签时可用于补齐 |
+| `display.externalUsageWritePath` | string | `""` | 可选的本地使用率快照写出绝对 `.json` 路径；父目录必须已存在，HUD 会把 stdin `rate_limits` 写为私有快照 |
 | `display.externalUsageFreshnessMs` | number | `300000` | 外部使用率快照允许的最长存活时间，超时后会被忽略 |
 | `display.showTokenBreakdown` | boolean | true | 在高上下文时（85%+）显示 Token 详情 |
 | `display.showTools` | boolean | true | 当 `rows` 直接使用 `"tools"` 独立组件时显示工具活动；不影响 `activity` 组合组件 |
@@ -224,6 +235,7 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 | `display.showSessionTokens` | boolean | true | 显示当前会话累计 Token；默认 rows 的第三行使用它 |
 | `display.showSessionStartDate` | boolean | false | 显示 transcript 会话开始时间 |
 | `display.showLastResponseAt` | boolean | false | 显示距最后一次 assistant 响应过去了多久 |
+| `display.showCompactions` | boolean | false | 当 `rows` 中包含 `"compactions"` 时显示本会话 compact boundary 计数 |
 | `display.showClaudeCodeVersion` | boolean | false | 显示已安装的 Claude Code 版本，如 `CC v2.1.81` |
 | `display.showMemoryUsage` | boolean | false | 当 `rows` 中包含 `"memory"` 时显示近似系统 RAM 使用行 |
 | `display.showPromptCache` | boolean | false | 根据 transcript 中最后一次 assistant 响应时间显示提示缓存倒计时 |
@@ -260,9 +272,11 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 
 将 `display.usageValue` 设为 `remaining` 可显示剩余额度，而不是已用百分比。警告颜色和 7 天阈值判断仍使用底层已用百分比。
 
-ClaudeHUD 优先使用官方状态栏 stdin 负载中的使用率数据。如果 `rate_limits` 缺失，你可以通过 `display.externalUsagePath` 显式启用本地旁路快照回退，例如让代理程序写入 JSON 文件。只要 stdin 和本地旁路快照同时存在，stdin 始终优先。
+ClaudeHUD 优先使用官方状态栏 stdin 负载中的使用率数据。如果 `rate_limits` 缺失，你可以通过 `display.externalUsagePath` 显式启用本地旁路快照回退，例如让代理程序写入 JSON 文件；该读取路径必须是绝对路径。只要 stdin 和本地旁路快照同时存在，5 小时窗口以 stdin 为准；如果 stdin 缺少 7 天窗口或 `balance_label`，HUD 会从新鲜的外部快照补齐。
 
-回退快照必须足够新（由 `display.externalUsageFreshnessMs` 控制），并且包含有效的 `updated_at`、`five_hour` 和/或 `seven_day` 字段。非法 JSON、过期文件或非法时间戳都会被静默忽略。
+回退快照必须足够新（由 `display.externalUsageFreshnessMs` 控制），并且包含有效的 `updated_at`、`five_hour` 和/或 `seven_day` 字段。可选 `balance_label` 用于显示预付费/第三方路由余额，显示前会被截断和清理。非法 JSON、过期文件、相对路径或非法时间戳都会被静默忽略。
+
+如果你希望把 Claude Code stdin 的 `rate_limits` 共享给另一个终端或侧车进程，可设置 `display.externalUsageWritePath` 为绝对 `.json` 文件路径。父目录必须已存在，HUD 会以私有权限尽力写入原子快照；相对路径、非 `.json` 路径和缺失父目录都会被忽略。
 
 免费/仅限每周账户会单独显示每周窗口，而不是显示幽灵 `5h: --` 占位符。
 
