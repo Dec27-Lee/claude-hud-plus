@@ -8,11 +8,6 @@
 
 - 模型徽章默认展示 Claude Code stdin 中的 effort 思考强度，格式为 `[模型 ✶ high]`，可通过 `display.showEffortLevel` 关闭。
 
-### 已测试
-
-- 完整通过 `npm test`：661 项测试，660 项通过，1 项按平台跳过。
-- 通过 CLI 冒烟验证：stdin `effort.level = high` 时输出 `[gpt-5.5[1m] ✶ high]`。
-
 ## [0.3.0] - 2026-07-07
 
 ### 已新增
@@ -41,12 +36,6 @@
 - 修复 Windows 测试中依赖 POSIX 文件权限位导致的跨平台失败。
 - 修复上游同步后 Git rename 测试在 Windows 无 `mkdir` 可执行文件时失败的问题。
 
-### 已测试
-
-- 完整通过 `npm test`：657 项测试，656 项通过，1 项按平台跳过。
-- 新增/更新 extra-cmd、外部使用率、禁用开关、使用率合并、Opus 4.5 估价、provider、compactions、activity 告警、transcript cache、UI 预览和 Windows Git rename 回归测试。
-- `npm pack --dry-run --json` 确认包内包含 `.claude-plugin/plugin.json`，不再包含 `.claude-plugin/marketplace.json`。
-
 ## [0.2.5] - 2026-06-10
 
 ### 已修复
@@ -54,10 +43,6 @@
 - 修复 Windows 长会话中 statusLine 偶发停在 `[claude-hud-plus] Initializing...` 后无法恢复的问题；PowerShell wrapper 不再预读 stdin 后二次管道转发，而是让 Node 直接继承 Claude Code 的原始 stdin。
 - 放宽 stdin 读取时序并增加总超时保护，避免首字节短暂迟到或 JSON 分块 idle 间隔导致误判为无输入。
 - 将 transcript cache 升级为 append 场景下的增量解析，避免长会话每次刷新都全量重扫 JSONL transcript，降低 statusLine 被取消或卡住的概率。
-
-### 已测试
-
-- 新增 stdin 延迟首字节、分块 idle 和 transcript append 增量缓存回归测试。
 
 ## [0.2.4] - 2026-05-22
 
@@ -102,14 +87,12 @@
 ### 已修复
 
 - 保留行截断时自动关闭未完成 OSC 8 链接的保护逻辑，用于 Git 分支或额外目录等仍可能带链接的内容，避免截断后留下异常 hover 区域。
-- 更新回归测试，明确项目名组件不应产生终端 hover tooltip 链接。
 
 ## [0.2.1] - 2026-05-20
 
 ### 已修复
 
 - 修复 macOS 终端中项目名组件悬浮气泡可能残留的问题：当项目名 OSC 8 文件超链接被终端宽度截断时，渲染器会主动补齐超链接关闭序列，避免后续区域继续被判定为链接。
-- 增加回归测试，覆盖项目名链接在行截断后仍必须成对关闭的场景。
 
 ## [0.2.0] - 2026-05-20
 
@@ -203,7 +186,7 @@
 
 - 使用率显示只依赖 Claude Code 官方 stdin 的 `rate_limits` 字段。后台 OAuth 使用率轮询、相关缓存/锁行为和基于凭据推断的订阅计划标签已移除。
 - setup 和 configure 流程更适合简单上手：Windows setup 优先提示 Node.js，GitHub star 提示增加 `gh` 兼容说明，configure 将语言作为一等引导选项。
-- 插件检测、配置缓存和基于 transcript 的活动/会话元数据更加稳健，并补充测试覆盖。
+- 插件检测、配置缓存和基于 transcript 的活动/会话元数据更加稳健。
 
 ### 已修复
 
@@ -256,7 +239,6 @@
 
 - 状态栏会话名称显示。
 - `display.contextValue: "remaining"` 模式，用于显示剩余上下文百分比。
-- 针对 `CLAUDE_CONFIG_DIR` 路径处理、keychain service 解析兜底顺序和配置计数重叠边界的回归测试。
 
 ### 已变更
 
