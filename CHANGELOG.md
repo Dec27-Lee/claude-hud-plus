@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 已修复
+
+- 修复 GitHub Actions 仍在 Node 18 上运行导致 Vite 8 构建失败的问题；CI、构建和发布流程统一使用 Node 20.19+，并同步 package engines。
+
 ## [0.3.3] - 2026-07-08
 
 ### 已修复

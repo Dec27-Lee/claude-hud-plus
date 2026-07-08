@@ -32,7 +32,7 @@
   "author": "Dec27-Lee (based on claude-hud by Jarrod Watts)",
   "license": "MIT",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.19.0"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.5",
