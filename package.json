@@ -44,6 +44,6 @@
   },
   "dependencies": {
     "markdown-it": "^14.1.1",
-    "preact": "^10.29.2"
+    "preact": "^10.29.6"
   }
 }
