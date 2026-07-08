@@ -254,6 +254,36 @@ test("main resolves stdin effort for model badge display by default", async () =
   assert.equal(renderedContext?.effortSymbol, "✶");
 });
 
+test("main applies context window size override before context fallback", async () => {
+  const stdin = makeStdin({
+    context_window: {
+      context_window_size: 200000,
+      current_usage: { input_tokens: 54000 },
+    },
+  });
+  let fallbackStdin;
+  let renderedContext;
+
+  await main({
+    readStdin: async () => stdin,
+    parseTranscript: async () => makeTranscript(),
+    countConfigs: async () => makeCounts(),
+    loadConfig: async () => makeConfig({ display: { contextWindowSizeOverride: 270000 } }),
+    getGitStatus: async () => null,
+    applyContextWindowFallback: (nextStdin) => {
+      fallbackStdin = nextStdin;
+    },
+    render: (ctx) => {
+      renderedContext = ctx;
+    },
+  });
+
+  assert.equal(fallbackStdin?.context_window?.context_window_size, 270000);
+  assert.equal(fallbackStdin?.context_window?.used_percentage, 20);
+  assert.equal(fallbackStdin?.context_window?.remaining_percentage, 80);
+  assert.equal(renderedContext?.stdin.context_window.context_window_size, 270000);
+});
+
 test("main passes compact transcript metadata to context fallback", async () => {
   const stdin = makeStdin({ transcript_path: "/tmp/session.jsonl" });
   const boundary = new Date("2026-04-24T03:00:00.000Z");

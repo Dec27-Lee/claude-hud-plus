@@ -1,5 +1,4 @@
 import { AUTOCOMPACT_BUFFER_PERCENT } from './constants.js';
-import { applyContextWindowSizeOverride } from './plus/context-window-override.js';
 import { getRouterModelInfo } from './plus/router-model.js';
 const DEFAULT_FIRST_BYTE_TIMEOUT_MS = 1000;
 const DEFAULT_IDLE_TIMEOUT_MS = 150;
@@ -58,9 +57,7 @@ export async function readStdin(stream = process.stdin, options = {}) {
                 return null;
             }
             try {
-                const parsed = JSON.parse(trimmed);
-                applyContextWindowSizeOverride(parsed);
-                return parsed;
+                return JSON.parse(trimmed);
             }
             catch {
                 return undefined;

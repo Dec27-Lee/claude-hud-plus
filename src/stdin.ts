@@ -1,7 +1,6 @@
 import type { StdinData, UsageData } from './types.js';
 import type { ModelFormatMode } from './config.js';
 import { AUTOCOMPACT_BUFFER_PERCENT } from './constants.js';
-import { applyContextWindowSizeOverride } from './plus/context-window-override.js';
 import { getRouterModelInfo } from './plus/router-model.js';
 
 type StdinStream = Pick<NodeJS.ReadStream, 'setEncoding' | 'on' | 'off' | 'pause'> & {
@@ -82,9 +81,7 @@ export async function readStdin(
       }
 
       try {
-        const parsed = JSON.parse(trimmed) as StdinData;
-        applyContextWindowSizeOverride(parsed);
-        return parsed;
+        return JSON.parse(trimmed) as StdinData;
       } catch {
         return undefined;
       }

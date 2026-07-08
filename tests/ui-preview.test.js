@@ -13,6 +13,16 @@ test('renderToLines returns rendered HUD lines without console output', () => {
   assert.match(lines.join('\n'), /Opus|claude/i);
 });
 
+test('createPreviewContext applies context window size override from config', () => {
+  const config = mergeConfig({
+    rows: [['contextValue']],
+    display: { contextValue: 'both', contextWindowSizeOverride: 540000 },
+  });
+  const ctx = createPreviewContext(config);
+  const lines = renderToLines(ctx, { width: 100 });
+  assert.match(lines.join('\n'), /64% \(344k\/540k\)/);
+});
+
 test('renderPreview uses draft config and respects terminal width', () => {
   const result = renderPreview({ config: { rows: [['model', 'contextBar', 'contextValue']], rowOverflow: 'truncate' }, terminalWidth: 32 });
   assert.equal(result.width, 32);

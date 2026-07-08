@@ -2,6 +2,15 @@
 
 本文件记录 Claude HUD Plus 的重要变更。
 
+## [Unreleased]
+
+## [0.3.2] - 2026-07-08
+
+### 已变更
+
+- 初始化安装后的默认配置改为完整 Plus 四行配置，默认展示 7 天用量窗口（有数据时）、模型 effort 和增强标签配色。
+- 上下文窗口上限新增 UI 显性配置项 `display.contextWindowSizeOverride`，可持久覆盖 HUD 展示/计算用的 `context_window_size`，并保留 `CLAUDE_HUD_CONTEXT_WINDOW_SIZE` 环境变量优先级。
+
 ## [0.3.1] - 2026-07-07
 
 ### 已变更

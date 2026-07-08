@@ -12,6 +12,7 @@ export const DISPLAY_FIELD_REGISTRY = [
     { key: 'display.modelOverride', label: '模型名覆盖', description: '强制显示固定模型名。CCR 中转、自定义路由名或 Routing 状态下需要稳定展示时，优先使用这个字段。', configPath: 'display.modelOverride', group: 'core', ui: 'text', advanced: true },
     { key: 'display.showContextBar', label: '显示上下文进度条', configPath: 'display.showContextBar', group: 'context', ui: 'switch' },
     { key: 'display.contextValue', label: '上下文数值', configPath: 'display.contextValue', group: 'context', ui: 'select', options: [{ label: '百分比', value: 'percent' }, { label: 'Token', value: 'tokens' }, { label: '剩余', value: 'remaining' }, { label: '百分比 + Token', value: 'both' }] },
+    { key: 'display.contextWindowSizeOverride', label: '上下文窗口上限', description: '可选正整数 Token 数，用于覆盖 HUD 计算和展示的 context_window_size；留空时使用 Claude Code 原生上报值。环境变量 CLAUDE_HUD_CONTEXT_WINDOW_SIZE 优先级更高。', configPath: 'display.contextWindowSizeOverride', group: 'context', ui: 'number', advanced: true },
     { key: 'display.autocompactBuffer', label: '自动压缩缓冲', configPath: 'display.autocompactBuffer', group: 'context', ui: 'select', options: [{ label: '启用', value: 'enabled' }, { label: '禁用', value: 'disabled' }] },
     { key: 'display.contextWarningThreshold', label: '上下文警告阈值', configPath: 'display.contextWarningThreshold', group: 'context', ui: 'number' },
     { key: 'display.contextCriticalThreshold', label: '上下文危险阈值', configPath: 'display.contextCriticalThreshold', group: 'context', ui: 'number' },

@@ -71,6 +71,8 @@ test('loadConfig returns valid config structure', async () => {
   assert.equal(typeof config.display.showCost, 'boolean');
   assert.equal(typeof config.display.showOutputStyle, 'boolean');
   assert.equal(typeof config.display.showCompactions, 'boolean');
+  assert.equal(config.display.sevenDayThreshold, 0, 'sevenDayThreshold should default to always show weekly usage when available');
+  assert.equal(config.display.contextWindowSizeOverride, null, 'contextWindowSizeOverride should default to native Claude Code window size');
   assert.equal(typeof config.display.externalUsagePath, 'string');
   assert.equal(typeof config.display.externalUsageWritePath, 'string');
   assert.equal(typeof config.display.externalUsageFreshnessMs, 'number');
@@ -214,6 +216,22 @@ test('mergeConfig falls back to defaults for invalid context thresholds', () => 
   });
   assert.equal(config.display.contextWarningThreshold, 70);
   assert.equal(config.display.contextCriticalThreshold, 85);
+});
+
+test('mergeConfig defaults contextWindowSizeOverride to null', () => {
+  const config = mergeConfig({});
+  assert.equal(config.display.contextWindowSizeOverride, null);
+});
+
+test('mergeConfig preserves valid contextWindowSizeOverride values', () => {
+  assert.equal(mergeConfig({ display: { contextWindowSizeOverride: 270000 } }).display.contextWindowSizeOverride, 270000);
+  assert.equal(mergeConfig({ display: { contextWindowSizeOverride: 270000.9 } }).display.contextWindowSizeOverride, 270000);
+});
+
+test('mergeConfig falls back to null for invalid contextWindowSizeOverride values', () => {
+  assert.equal(mergeConfig({ display: { contextWindowSizeOverride: 0 } }).display.contextWindowSizeOverride, null);
+  assert.equal(mergeConfig({ display: { contextWindowSizeOverride: -1 } }).display.contextWindowSizeOverride, null);
+  assert.equal(mergeConfig({ display: { contextWindowSizeOverride: '270000' } }).display.contextWindowSizeOverride, null);
 });
 
 test('mergeConfig preserves valid git branch overflow modes', () => {
@@ -647,8 +665,8 @@ test('mergeConfig defaults colors to expected semantic palette', () => {
   assert.equal(config.colors.git, '#C084FC');
   assert.equal(config.colors.gitBranch, '#22D3EE');
   assert.equal(config.colors.label, 'dim');
-  assert.equal(config.colors.labelTitle, 'dim');
-  assert.equal(config.colors.labelValue, 'dim');
+  assert.equal(config.colors.labelTitle, '#38BDF8');
+  assert.equal(config.colors.labelValue, '#b8eaff');
   assert.equal(config.colors.custom, 208);
   assert.deepEqual(config.colors.contextBands, []);
   assert.deepEqual(config.colors.usageBands, []);

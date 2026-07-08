@@ -2,6 +2,7 @@ import * as process from 'node:process';
 import { mergeConfig } from '../../config.js';
 import type { HudConfig } from '../../config.js';
 import { setLanguage } from '../../i18n/index.js';
+import { applyContextWindowSizeOverride } from '../../plus/context-window-override.js';
 import { renderToLines } from '../../render/index.js';
 import type { RenderContext, StdinData, TranscriptData } from '../../types.js';
 import type { ConfigPreviewRequest, ConfigPreviewResult, PreviewTheme } from '../shared/api-types.js';
@@ -155,6 +156,7 @@ export function createPreviewContext(config: HudConfig, overrides?: { stdin?: Pa
     },
     ...overrides?.stdin,
   };
+  applyContextWindowSizeOverride(stdin, config);
 
   const transcript: TranscriptData = {
     tools: [

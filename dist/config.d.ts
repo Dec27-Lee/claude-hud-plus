@@ -84,6 +84,7 @@ export interface HudConfig {
         addedDirsLayout: AddedDirsLayout;
         showContextBar: boolean;
         contextValue: ContextValueMode;
+        contextWindowSizeOverride: number | null;
         showConfigCounts: boolean;
         showCost: boolean;
         showDuration: boolean;

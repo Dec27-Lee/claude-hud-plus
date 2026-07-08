@@ -10,6 +10,7 @@ import { getMemoryUsage } from "./memory.js";
 import { resolveEffortLevel } from "./effort.js";
 import { applyContextWindowFallback } from "./context-cache.js";
 import { getUsageFromExternalSnapshot, writeExternalUsageSnapshot } from "./external-usage.js";
+import { applyContextWindowSizeOverride } from "./plus/context-window-override.js";
 import { setLanguage, t } from "./i18n/index.js";
 import type { RenderContext } from "./types.js";
 
@@ -44,6 +45,7 @@ export type MainDeps = {
   runExtraCmd: typeof runExtraCmd;
   getClaudeCodeVersion: typeof getClaudeCodeVersion;
   getMemoryUsage: typeof getMemoryUsage;
+  applyContextWindowSizeOverride: typeof applyContextWindowSizeOverride;
   applyContextWindowFallback: typeof applyContextWindowFallback;
   render: typeof render;
   now: () => number;
@@ -68,6 +70,7 @@ export async function main(overrides: Partial<MainDeps> = {}): Promise<void> {
     runExtraCmd,
     getClaudeCodeVersion,
     getMemoryUsage,
+    applyContextWindowSizeOverride,
     applyContextWindowFallback,
     render,
     now: () => Date.now(),
@@ -92,7 +95,9 @@ export async function main(overrides: Partial<MainDeps> = {}): Promise<void> {
 
     const transcriptPath = stdin.transcript_path ?? "";
     const transcript = await deps.parseTranscript(transcriptPath);
+    const config = await deps.loadConfig();
 
+    deps.applyContextWindowSizeOverride(stdin, config);
     deps.applyContextWindowFallback(stdin, {}, transcript.sessionName, {
       lastCompactBoundaryAt: transcript.lastCompactBoundaryAt,
       lastCompactPostTokens: transcript.lastCompactPostTokens,
@@ -101,7 +106,6 @@ export async function main(overrides: Partial<MainDeps> = {}): Promise<void> {
     const { claudeMdCount, rulesCount, mcpCount, hooksCount, outputStyle } =
       await deps.countConfigs(stdin.cwd);
 
-    const config = await deps.loadConfig();
     setLanguage(config.language);
     const gitStatus = config.gitStatus.enabled
       ? await deps.getGitStatus(stdin.cwd)

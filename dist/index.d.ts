@@ -9,6 +9,7 @@ import { getClaudeCodeVersion } from "./version.js";
 import { getMemoryUsage } from "./memory.js";
 import { applyContextWindowFallback } from "./context-cache.js";
 import { getUsageFromExternalSnapshot, writeExternalUsageSnapshot } from "./external-usage.js";
+import { applyContextWindowSizeOverride } from "./plus/context-window-override.js";
 export { getUsageFromExternalSnapshot, writeExternalUsageSnapshot } from "./external-usage.js";
 /**
  * Returns true when the HUD is disabled for this invocation via the
@@ -30,6 +31,7 @@ export type MainDeps = {
     runExtraCmd: typeof runExtraCmd;
     getClaudeCodeVersion: typeof getClaudeCodeVersion;
     getMemoryUsage: typeof getMemoryUsage;
+    applyContextWindowSizeOverride: typeof applyContextWindowSizeOverride;
     applyContextWindowFallback: typeof applyContextWindowFallback;
     render: typeof render;
     now: () => number;

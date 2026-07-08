@@ -1,6 +1,7 @@
 import * as process from 'node:process';
 import { mergeConfig } from '../../config.js';
 import { setLanguage } from '../../i18n/index.js';
+import { applyContextWindowSizeOverride } from '../../plus/context-window-override.js';
 import { renderToLines } from '../../render/index.js';
 const ANSI_ESCAPE_GLOBAL = /(?:\x1b\[[0-9;]*m|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\))/g;
 function stripAnsi(value) {
@@ -143,6 +144,7 @@ export function createPreviewContext(config, overrides) {
         },
         ...overrides?.stdin,
     };
+    applyContextWindowSizeOverride(stdin, config);
     const transcript = {
         tools: [
             { id: 'tool-1', name: 'Read', target: 'src/config.ts', status: 'completed', startTime: new Date(Date.now() - 8000), endTime: new Date(Date.now() - 5000) },

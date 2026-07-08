@@ -124,7 +124,7 @@ test('readStdin returns null for partial JSON after EOF', async () => {
   assert.equal(result, null);
 });
 
-test('readStdin applies context window size override from env', async () => {
+test('readStdin leaves context window size override to the main flow', async () => {
   const original = process.env.CLAUDE_HUD_CONTEXT_WINDOW_SIZE;
   const stream = createPipe();
   const resultPromise = readStdin(stream, { firstByteTimeoutMs: 20, idleTimeoutMs: 10 });
@@ -143,8 +143,8 @@ test('readStdin applies context window size override from env', async () => {
     }));
 
     const result = await resultPromise;
-    assert.equal(result?.context_window?.context_window_size, 270000);
-    assert.equal(result?.context_window?.used_percentage, 17);
+    assert.equal(result?.context_window?.context_window_size, 200000);
+    assert.equal(result?.context_window?.used_percentage, undefined);
   } finally {
     if (original === undefined) delete process.env.CLAUDE_HUD_CONTEXT_WINDOW_SIZE;
     else process.env.CLAUDE_HUD_CONTEXT_WINDOW_SIZE = original;

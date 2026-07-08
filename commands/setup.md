@@ -308,7 +308,7 @@ ANTHROPIC_MODEL
 ANTHROPIC_DEFAULT_*_MODEL
 ```
 
-如果用户启用了 Plus context window 覆盖，可合并写入：
+如果用户明确需要临时用环境变量覆盖 Plus context window，可合并写入；通常优先把持久上限写入插件配置 `display.contextWindowSizeOverride`，不要默认修改 `settings.json` env：
 
 ```json
 {
@@ -318,7 +318,7 @@ ANTHROPIC_DEFAULT_*_MODEL
 }
 ```
 
-`CLAUDE_HUD_DISABLE` 可用于临时关闭本会话 HUD 输出；`CLAUDE_HUD_ALLOW_EXTRA_CMD` 只有在用户明确理解 `--extra-cmd` 会执行本地命令并主动要求时才写入。不要在 setup 默认配置里启用它们。
+`CLAUDE_HUD_CONTEXT_WINDOW_SIZE` 优先级高于插件配置中的 `display.contextWindowSizeOverride`，只影响 HUD 展示/计算，不改变 Claude Code / 模型真实上下文窗口。`CLAUDE_HUD_DISABLE` 可用于临时关闭本会话 HUD 输出；`CLAUDE_HUD_ALLOW_EXTRA_CMD` 只有在用户明确理解 `--extra-cmd` 会执行本地命令并主动要求时才写入。不要在 setup 默认配置里启用它们。
 
 终端宽度默认由 statusLine 命令动态探测，不要把固定宽度写入 settings env。
 
@@ -335,14 +335,15 @@ ANTHROPIC_DEFAULT_*_MODEL
   - `隐藏活动行` — 关闭工具、Agent 和待办显示，并移除活动行
   - `显示使用率` — 显示 Claude 订阅用户的使用率限制（可用时）
   - `中文标签` — 写入 `language: "zh"`，将 HUD 标签语言设置为中文
-  - `保持默认` — 使用四行默认布局、英文标签和默认 Plus 色盘
+  - `保持默认` — 使用完整默认配置
 
-如果用户选择了任何会改变配置的选项，写入 `~/.claude/plugins/claude-hud-plus/config.json`。
+初始化安装后写入 `~/.claude/plugins/claude-hud-plus/config.json`，以以下完整默认配置为基线；用户选择的选项只在此基础上做最小覆盖。
 
-配置示例，保留当前默认四行布局和默认 Plus 色盘，只应用用户选择的选项。默认不要写入 `language`；只有用户选择 `中文标签` 时才写入 `"language": "zh"`：
+默认配置：
 
 ```json
 {
+  "language": "en",
   "rows": [
     ["model", "contextBar", "contextValue"],
     ["project", "addedDirs", "git"],
@@ -367,22 +368,91 @@ ANTHROPIC_DEFAULT_*_MODEL
       "promptCache": false
     }
   },
+  "showSeparators": false,
+  "pathLevels": 1,
+  "maxWidth": null,
+  "elementOrder": ["project", "addedDirs", "context", "usage", "promptCache", "memory", "environment", "tools", "agents", "todos", "sessionTime"],
+  "gitStatus": {
+    "enabled": true,
+    "showDirty": true,
+    "showAheadBehind": false,
+    "showFileStats": false,
+    "branchOverflow": "truncate",
+    "pushWarningThreshold": 0,
+    "pushCriticalThreshold": 0
+  },
+  "display": {
+    "showModel": true,
+    "showProject": true,
+    "showAddedDirs": true,
+    "addedDirsLayout": "inline",
+    "showContextBar": true,
+    "contextValue": "both",
+    "contextWindowSizeOverride": null,
+    "showConfigCounts": false,
+    "showCost": false,
+    "showDuration": false,
+    "showSpeed": false,
+    "showTokenBreakdown": true,
+    "showUsage": false,
+    "usageValue": "percent",
+    "usageBarEnabled": true,
+    "showResetLabel": true,
+    "usageCompact": false,
+    "showTools": true,
+    "showAgents": true,
+    "showTodos": true,
+    "showSessionName": false,
+    "showClaudeCodeVersion": false,
+    "showEffortLevel": true,
+    "showMemoryUsage": false,
+    "showPromptCache": false,
+    "promptCacheTtlSeconds": 300,
+    "showSessionTokens": true,
+    "showOutputStyle": false,
+    "showSessionStartDate": false,
+    "showLastResponseAt": false,
+    "showCompactions": false,
+    "mergeGroups": [["context", "usage"]],
+    "autocompactBuffer": "enabled",
+    "contextWarningThreshold": 70,
+    "contextCriticalThreshold": 85,
+    "usageThreshold": 0,
+    "sevenDayThreshold": 0,
+    "environmentThreshold": 0,
+    "externalUsagePath": "",
+    "externalUsageWritePath": "",
+    "externalUsageFreshnessMs": 300000,
+    "modelFormat": "full",
+    "modelOverride": "",
+    "showProvider": false,
+    "providerName": "",
+    "customLine": "",
+    "timeFormat": "relative"
+  },
   "colors": {
     "context": "#22D3EE",
+    "usage": "brightBlue",
     "warning": "#F59E0B",
+    "usageWarning": "brightMagenta",
     "critical": "#F43F5E",
     "model": "#38BDF8",
     "project": "#FBBF24",
     "git": "#C084FC",
     "gitBranch": "#22D3EE",
     "label": "dim",
+    "labelTitle": "#38BDF8",
+    "labelValue": "#b8eaff",
+    "custom": 208,
     "barFilled": "█",
-    "barEmpty": "░"
+    "barEmpty": "░",
+    "contextBands": [],
+    "usageBands": []
   }
 }
 ```
 
-保存配置时保留用户已有未知字段和高级配置，不要用示例整体覆盖。
+保存配置时保留用户已有未知字段和高级配置，不要无提示覆盖已有配置。
 
 ---
 

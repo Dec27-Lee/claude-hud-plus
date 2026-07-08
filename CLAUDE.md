@@ -46,7 +46,7 @@ research/            本地调研资料、历史验证脚本和对话材料
 当前 Plus 能力包括：
 
 - `src/plus/router-model.ts`：读取路由层写入的真实模型状态。
-- `src/plus/context-window-override.ts`：按 `CLAUDE_HUD_CONTEXT_WINDOW_SIZE` 覆盖展示用上下文窗口。
+- `src/plus/context-window-override.ts`：按 `display.contextWindowSizeOverride` 或优先级更高的 `CLAUDE_HUD_CONTEXT_WINDOW_SIZE` 覆盖 HUD 展示用上下文窗口。
 
 后续新增路由、宽度策略、长会话诊断能力时，应优先放入 `src/plus/` 或独立模块，并补对应测试。
 

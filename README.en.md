@@ -14,7 +14,7 @@ A Claude Code plugin that shows what's happening — context usage, active tools
 Claude HUD Plus keeps the upstream Claude HUD codebase as its baseline, then adds source-level support for router-heavy and long-running Claude Code sessions:
 
 - **Routed model display**: when Claude Code's `ANTHROPIC_BASE_URL` / `ANTHROPIC_API_BASE_URL` matches the `HOST` / `PORT` in the CCR config, the HUD reads the actual model selected by the router from the current session's `ccr-model.json`.
-- **Context window override**: set `CLAUDE_HUD_CONTEXT_WINDOW_SIZE=270000` or another positive integer to override the displayed context window size and recompute usage percentage.
+- **Context window override**: set `display.contextWindowSizeOverride` in the UI to override the HUD-only context window used for display/calculation; `CLAUDE_HUD_CONTEXT_WINDOW_SIZE=270000` can still override it temporarily (environment wins).
 - **Terminal width stability**: terminal width is detected dynamically by default; set `maxWidth` to a positive number to render at a fixed width.
 - **Upstream v0.3 sync**: session-level disable, explicit opt-in for `--extra-cmd`, external usage snapshot read/write, provider labels, compaction count, Opus 4.5+ pricing, and transcript-growth speed fallback.
 
@@ -23,7 +23,7 @@ Routed model display does not require a manual enable/disable switch. The HUD co
 Optional environment variables:
 
 ```bash
-# Override the displayed context window size
+# Temporarily override the displayed context window size (wins over display.contextWindowSizeOverride)
 CLAUDE_HUD_CONTEXT_WINDOW_SIZE=270000
 
 # Disable HUD output for the current session (1/true/yes/on are accepted)
@@ -137,7 +137,7 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → displayed in your 
 
 **Key features:**
 - Native token data from Claude Code (not estimated)
-- Scales with Claude Code's reported context window size, including newer 1M-context sessions
+- Scales with Claude Code's reported context window size, including newer 1M-context sessions; the HUD-only display/calculation limit can also be set explicitly in the UI
 - Parses the transcript for tool/agent activity
 - Updates every ~300ms
 
@@ -162,7 +162,7 @@ The page listens only on `127.0.0.1` and uses a one-time token. Writes show a di
 The local console includes a drag-and-drop layout editor, real HUD preview, component inspector, raw JSON modal, backups, guided diagnostics, manual, and changelog. Component cards show both the readable label and the original component key used in `rows`.
 
 The guided flow handles row layout, language, and common display toggles. Advanced overrides such as
-custom colors and thresholds can also be edited in the local configuration console; direct config-file edits remain supported:
+custom colors, thresholds, and the context window limit can also be edited in the local configuration console; direct config-file edits remain supported:
 
 - **First time setup**: Choose a preset (Full/Essential/Minimal), pick a label language, then fine-tune individual elements
 - **Customize anytime**: Toggle items on/off, adjust git display style, update `rows`, or change label language
@@ -220,6 +220,7 @@ Chinese HUD labels are available as an explicit opt-in. English stays the defaul
 | `display.addedDirsLayout` | `inline` \| `line` | `inline` | `inline` puts dirs next to the project name with a `+name` prefix per dir; `line` renders them on a separate `Added dirs: name1, name2` line (no `+` prefix, comma-separated) |
 | `display.showContextBar` | boolean | true | Show visual context bar `████░░░░░░` |
 | `display.contextValue` | `percent` \| `tokens` \| `remaining` \| `both` | `both` | Context display format (`45%`, `45k/200k`, `55%` remaining, or `45% (45k/200k)`) |
+| `display.contextWindowSizeOverride` | number \| null | `null` | Optional positive integer token count that overrides the HUD's displayed/calculated `context_window_size`; it does not change Claude Code's or the model's real context window. `CLAUDE_HUD_CONTEXT_WINDOW_SIZE` has higher priority |
 | `display.showConfigCounts` | boolean | false | Show CLAUDE.md, rules, MCPs, hooks counts |
 | `display.showCost` | boolean | false | Show session cost using Claude Code's native `cost.total_cost_usd` when available, with a local estimate fallback for direct Anthropic sessions |
 | `display.showOutputStyle` | boolean | false | Show the active Claude Code `outputStyle` from settings files as `style: <name>` |
@@ -231,7 +232,7 @@ Chinese HUD labels are available as an explicit opt-in. English stays the defaul
 | `display.usageCompact` | boolean | false | Display usage in a shorter text form such as `5h: 25% (1h 30m)`; takes precedence over `display.usageBarEnabled` |
 | `display.showResetLabel` | boolean | true | Show the `resets in` prefix before usage countdowns |
 | `display.timeFormat` | `relative` \| `absolute` \| `both` | `relative` | How reset times are shown in usage windows: countdown only (`resets in 2h 30m`), wall-clock time (`resets at 14:30`), or both (`resets in 2h 30m, at 14:30`) |
-| `display.sevenDayThreshold` | 0-100 | 80 | Show 7-day usage when >= threshold (0 = always) |
+| `display.sevenDayThreshold` | 0-100 | 0 | Show 7-day usage when >= threshold (0 = always) |
 | `display.externalUsagePath` | string | `""` | Optional absolute path to a local usage snapshot; used as a fallback when stdin is missing and to fill missing 7-day usage or balance labels |
 | `display.externalUsageWritePath` | string | `""` | Optional absolute `.json` path to write stdin `rate_limits` as a private local snapshot; the parent directory must already exist |
 | `display.externalUsageFreshnessMs` | number | `300000` | Maximum allowed age for the external usage snapshot before it is ignored |
@@ -288,7 +289,7 @@ Set `display.externalUsageWritePath` to an absolute `.json` path if you want thi
 
 Free/weekly-only accounts render the weekly window by itself instead of showing a ghost `5h: --` placeholder.
 
-The 7-day percentage appears when above the `display.sevenDayThreshold` (default 80%):
+The 7-day percentage appears when it reaches `display.sevenDayThreshold` (default 0%, so it shows whenever data is available):
 
 ```
 Context █████░░░░░ 45% │ Usage ██░░░░░░░░ 25% (1h 30m / 5h) | ██████████ 85% (2d / 7d)
@@ -335,10 +336,13 @@ Example fallback snapshot:
 }
 ```
 
-### Example Configuration
+### Default Configuration Example
+
+After initialization, Claude HUD Plus uses this as the default `~/.claude/plugins/claude-hud-plus/config.json`:
 
 ```json
 {
+  "language": "en",
   "rows": [
     ["model", "contextBar", "contextValue"],
     ["project", "addedDirs", "git"],
@@ -363,12 +367,67 @@ Example fallback snapshot:
       "promptCache": false
     }
   },
-  "pathLevels": 2,
+  "showSeparators": false,
+  "pathLevels": 1,
+  "maxWidth": null,
+  "elementOrder": ["project", "addedDirs", "context", "usage", "promptCache", "memory", "environment", "tools", "agents", "todos", "sessionTime"],
   "gitStatus": {
     "enabled": true,
     "showDirty": true,
-    "showAheadBehind": true,
-    "showFileStats": true
+    "showAheadBehind": false,
+    "showFileStats": false,
+    "branchOverflow": "truncate",
+    "pushWarningThreshold": 0,
+    "pushCriticalThreshold": 0
+  },
+  "display": {
+    "showModel": true,
+    "showProject": true,
+    "showAddedDirs": true,
+    "addedDirsLayout": "inline",
+    "showContextBar": true,
+    "contextValue": "both",
+    "contextWindowSizeOverride": null,
+    "showConfigCounts": false,
+    "showCost": false,
+    "showDuration": false,
+    "showSpeed": false,
+    "showTokenBreakdown": true,
+    "showUsage": false,
+    "usageValue": "percent",
+    "usageBarEnabled": true,
+    "showResetLabel": true,
+    "usageCompact": false,
+    "showTools": true,
+    "showAgents": true,
+    "showTodos": true,
+    "showSessionName": false,
+    "showClaudeCodeVersion": false,
+    "showEffortLevel": true,
+    "showMemoryUsage": false,
+    "showPromptCache": false,
+    "promptCacheTtlSeconds": 300,
+    "showSessionTokens": true,
+    "showOutputStyle": false,
+    "showSessionStartDate": false,
+    "showLastResponseAt": false,
+    "showCompactions": false,
+    "mergeGroups": [["context", "usage"]],
+    "autocompactBuffer": "enabled",
+    "contextWarningThreshold": 70,
+    "contextCriticalThreshold": 85,
+    "usageThreshold": 0,
+    "sevenDayThreshold": 0,
+    "environmentThreshold": 0,
+    "externalUsagePath": "",
+    "externalUsageWritePath": "",
+    "externalUsageFreshnessMs": 300000,
+    "modelFormat": "full",
+    "modelOverride": "",
+    "showProvider": false,
+    "providerName": "",
+    "customLine": "",
+    "timeFormat": "relative"
   },
   "colors": {
     "context": "#22D3EE",
@@ -381,7 +440,13 @@ Example fallback snapshot:
     "git": "#C084FC",
     "gitBranch": "#22D3EE",
     "label": "dim",
-    "custom": "#FF6600"
+    "labelTitle": "#38BDF8",
+    "labelValue": "#b8eaff",
+    "custom": 208,
+    "barFilled": "█",
+    "barEmpty": "░",
+    "contextBands": [],
+    "usageBands": []
   }
 }
 ```

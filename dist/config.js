@@ -95,6 +95,7 @@ export const DEFAULT_CONFIG = {
         addedDirsLayout: 'inline',
         showContextBar: true,
         contextValue: 'both',
+        contextWindowSizeOverride: null,
         showConfigCounts: false,
         showCost: false,
         showDuration: false,
@@ -124,7 +125,7 @@ export const DEFAULT_CONFIG = {
         contextWarningThreshold: 70,
         contextCriticalThreshold: 85,
         usageThreshold: 0,
-        sevenDayThreshold: 80,
+        sevenDayThreshold: 0,
         environmentThreshold: 0,
         externalUsagePath: '',
         externalUsageWritePath: '',
@@ -147,8 +148,8 @@ export const DEFAULT_CONFIG = {
         git: '#C084FC',
         gitBranch: '#22D3EE',
         label: 'dim',
-        labelTitle: 'dim',
-        labelValue: 'dim',
+        labelTitle: '#38BDF8',
+        labelValue: '#b8eaff',
         custom: 208,
         barFilled: '█',
         barEmpty: '░',
@@ -398,6 +399,15 @@ function validateDurationSeconds(value, fallback) {
     }
     return Math.floor(value);
 }
+function validateOptionalPositiveInteger(value) {
+    if (value == null || value === '') {
+        return null;
+    }
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+        return null;
+    }
+    return Math.floor(value);
+}
 function validateOptionalPath(value) {
     return typeof value === 'string' ? value.trim() : '';
 }
@@ -476,6 +486,7 @@ export function mergeConfig(userConfig) {
         contextValue: validateContextValue(migrated.display?.contextValue)
             ? migrated.display.contextValue
             : DEFAULT_CONFIG.display.contextValue,
+        contextWindowSizeOverride: validateOptionalPositiveInteger(migrated.display?.contextWindowSizeOverride),
         showConfigCounts: typeof migrated.display?.showConfigCounts === 'boolean'
             ? migrated.display.showConfigCounts
             : DEFAULT_CONFIG.display.showConfigCounts,

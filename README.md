@@ -14,7 +14,7 @@ Claude HUD Plus 是一个基于官方 Claude HUD 的增强型 Claude Code 状态
 Claude HUD Plus 保持上游 Claude HUD 代码作为基线，并增加面向路由和长会话场景的源码级能力：
 
 - **真实路由模型显示**：当 Claude Code 的 `ANTHROPIC_BASE_URL` / `ANTHROPIC_API_BASE_URL` 与 CCR 配置的 `HOST` / `PORT` 匹配时，读取当前会话目录的 `ccr-model.json`。
-- **上下文窗口（context window）覆盖**：设置 `CLAUDE_HUD_CONTEXT_WINDOW_SIZE=270000` 可覆盖展示用上下文窗口，并重算使用百分比。
+- **上下文窗口（context window）覆盖**：可在 UI 中设置 `display.contextWindowSizeOverride` 覆盖 HUD 展示/计算用上下文窗口；也可用 `CLAUDE_HUD_CONTEXT_WINDOW_SIZE=270000` 临时覆盖（环境变量优先）。
 - **终端宽度稳定性**：默认动态探测终端宽度；设置 `maxWidth` 为正数后按该固定宽度渲染。
 - **上游 v0.3 能力同步**：支持会话级禁用、显式 opt-in 的 `--extra-cmd`、外部用量快照读写、供应商标签、压缩次数、Opus 4.5+ 新价格和 transcript 增长速度回退。
 
@@ -23,7 +23,7 @@ Claude HUD Plus 保持上游 Claude HUD 代码作为基线，并增加面向路�
 可选环境变量：
 
 ```bash
-# 覆盖展示用上下文窗口大小
+# 临时覆盖展示用上下文窗口大小（优先于 display.contextWindowSizeOverride）
 CLAUDE_HUD_CONTEXT_WINDOW_SIZE=270000
 
 # 临时关闭本会话 HUD 输出（1/true/yes/on 均可）
@@ -136,7 +136,7 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 
 **核心特性：**
 - 来自 Claude Code 的原生 Token 数据（非估算）
-- 适配 Claude Code 报告的上下文窗口大小，包括最新的 1M 上下文会话
+- 适配 Claude Code 报告的上下文窗口大小，包括最新的 1M 上下文会话；也可通过 UI 显性设置 HUD 展示/计算用上限
 - 解析转录文件以获取工具/Agent 活动
 - 约每 300ms 更新一次
 
@@ -160,7 +160,7 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 
 本地配置控制台包含拖拽式布局编辑器、真实 HUD 预览、组件详情配置、原始 JSON 弹窗、备份恢复、诊断中心、使用手册和更新日志。组件库会同时显示中文名称和原始英文组件名，便于和 `rows` 配置对应。
 
-引导式配置涵盖行布局、语言和常用显示开关。高级选项如自定义颜色和阈值也可以在本地配置控制台中编辑；直接编辑配置文件仍然受支持：
+引导式配置涵盖行布局、语言和常用显示开关。高级选项如自定义颜色、阈值和上下文窗口上限也可以在本地配置控制台中编辑；直接编辑配置文件仍然受支持：
 
 - **首次设置**：选择预设（完整/核心/极简），选择标签语言，然后微调各个元素
 - **随时自定义**：开关各项、调整 Git 显示样式、调整 `rows` 行布局或更改标签语言
@@ -215,6 +215,7 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 | `display.addedDirsLayout` | `inline` \| `line` | `inline` | `inline` 会把额外目录放在项目名旁边；`line` 会渲染为独立的 `Added dirs: name1, name2` 行 |
 | `display.showContextBar` | boolean | true | 显示可视化上下文进度条 `████░░░░░░` |
 | `display.contextValue` | `percent` \| `tokens` \| `remaining` \| `both` | `both` | 上下文显示格式（`45%`、`45k/200k`、剩余 `55%` 或 `45% (45k/200k)`） |
+| `display.contextWindowSizeOverride` | number \| null | `null` | 可选正整数 Token 数，用于覆盖 HUD 计算和展示的 `context_window_size`；不改变 Claude Code / 模型真实上下文窗口。`CLAUDE_HUD_CONTEXT_WINDOW_SIZE` 优先级更高 |
 | `display.showConfigCounts` | boolean | false | 显示 CLAUDE.md、rules、MCPs、hooks 数量 |
 | `display.showCost` | boolean | false | 使用 Claude Code 原生提供的 `cost.total_cost_usd` 显示会话费用（可用时），并附带本地估算回退方案 |
 | `display.showOutputStyle` | boolean | false | 从配置文件显示当前 Claude Code `outputStyle`，中文标签下格式为 `样式: <名称>` |
@@ -226,7 +227,7 @@ Claude Code → stdin JSON → claude-hud-plus → stdout → 在终端中显示
 | `display.usageCompact` | boolean | false | 使用更短的文本形式显示使用率，例如 `5h: 25% (1h 30m)`；优先级高于 `display.usageBarEnabled` |
 | `display.showResetLabel` | boolean | true | 显示使用率倒计时前缀，例如中文 `后重置` 或英文 `resets in` |
 | `display.timeFormat` | `relative` \| `absolute` \| `both` | `relative` | 控制使用率重置时间的显示方式：仅倒计时（如 `2小时30分后重置`）、显示墙钟时间（如 `14:30 重置`），或同时显示两者 |
-| `display.sevenDayThreshold` | 0-100 | 80 | 当 7 天使用率 ≥ 阈值时显示（0 = 始终显示） |
+| `display.sevenDayThreshold` | 0-100 | 0 | 当 7 天使用率 ≥ 阈值时显示（0 = 始终显示） |
 | `display.externalUsagePath` | string | `""` | 可选的本地使用率快照绝对路径；stdin 缺失时作为回退，stdin 缺少 7 天窗口或余额标签时可用于补齐 |
 | `display.externalUsageWritePath` | string | `""` | 可选的本地使用率快照写出绝对 `.json` 路径；父目录必须已存在，HUD 会把 stdin `rate_limits` 写为私有快照 |
 | `display.externalUsageFreshnessMs` | number | `300000` | 外部使用率快照允许的最长存活时间，超时后会被忽略 |
@@ -283,7 +284,7 @@ ClaudeHUD 优先使用官方状态栏 stdin 负载中的使用率数据。如果
 
 免费/仅限每周账户会单独显示每周窗口，而不是显示幽灵 `5h: --` 占位符。
 
-当 7 天使用率超过 `display.sevenDayThreshold`（默认 80%）时会显示：
+当 7 天使用率达到 `display.sevenDayThreshold`（默认 0%，即有数据就显示）时会显示：
 
 ```
 上下文 █████░░░░░ 45% │ 使用率 ██░░░░░░░░ 25%（1小时30分 / 5小时）| ██████████ 85%（2天 / 7天）
@@ -328,10 +329,13 @@ ClaudeHUD 优先使用官方状态栏 stdin 负载中的使用率数据。如果
 }
 ```
 
-### 配置示例
+### 默认配置示例
+
+初始化安装后会以这份配置作为默认 `~/.claude/plugins/claude-hud-plus/config.json`：
 
 ```json
 {
+  "language": "en",
   "rows": [
     ["model", "contextBar", "contextValue"],
     ["project", "addedDirs", "git"],
@@ -356,12 +360,67 @@ ClaudeHUD 优先使用官方状态栏 stdin 负载中的使用率数据。如果
       "promptCache": false
     }
   },
-  "pathLevels": 2,
+  "showSeparators": false,
+  "pathLevels": 1,
+  "maxWidth": null,
+  "elementOrder": ["project", "addedDirs", "context", "usage", "promptCache", "memory", "environment", "tools", "agents", "todos", "sessionTime"],
   "gitStatus": {
     "enabled": true,
     "showDirty": true,
-    "showAheadBehind": true,
-    "showFileStats": true
+    "showAheadBehind": false,
+    "showFileStats": false,
+    "branchOverflow": "truncate",
+    "pushWarningThreshold": 0,
+    "pushCriticalThreshold": 0
+  },
+  "display": {
+    "showModel": true,
+    "showProject": true,
+    "showAddedDirs": true,
+    "addedDirsLayout": "inline",
+    "showContextBar": true,
+    "contextValue": "both",
+    "contextWindowSizeOverride": null,
+    "showConfigCounts": false,
+    "showCost": false,
+    "showDuration": false,
+    "showSpeed": false,
+    "showTokenBreakdown": true,
+    "showUsage": false,
+    "usageValue": "percent",
+    "usageBarEnabled": true,
+    "showResetLabel": true,
+    "usageCompact": false,
+    "showTools": true,
+    "showAgents": true,
+    "showTodos": true,
+    "showSessionName": false,
+    "showClaudeCodeVersion": false,
+    "showEffortLevel": true,
+    "showMemoryUsage": false,
+    "showPromptCache": false,
+    "promptCacheTtlSeconds": 300,
+    "showSessionTokens": true,
+    "showOutputStyle": false,
+    "showSessionStartDate": false,
+    "showLastResponseAt": false,
+    "showCompactions": false,
+    "mergeGroups": [["context", "usage"]],
+    "autocompactBuffer": "enabled",
+    "contextWarningThreshold": 70,
+    "contextCriticalThreshold": 85,
+    "usageThreshold": 0,
+    "sevenDayThreshold": 0,
+    "environmentThreshold": 0,
+    "externalUsagePath": "",
+    "externalUsageWritePath": "",
+    "externalUsageFreshnessMs": 300000,
+    "modelFormat": "full",
+    "modelOverride": "",
+    "showProvider": false,
+    "providerName": "",
+    "customLine": "",
+    "timeFormat": "relative"
   },
   "colors": {
     "context": "#22D3EE",
@@ -374,7 +433,13 @@ ClaudeHUD 优先使用官方状态栏 stdin 负载中的使用率数据。如果
     "git": "#C084FC",
     "gitBranch": "#22D3EE",
     "label": "dim",
-    "custom": "#FF6600"
+    "labelTitle": "#38BDF8",
+    "labelValue": "#b8eaff",
+    "custom": 208,
+    "barFilled": "█",
+    "barEmpty": "░",
+    "contextBands": [],
+    "usageBands": []
   }
 }
 ```

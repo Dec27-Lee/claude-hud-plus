@@ -13,8 +13,8 @@ export const USAGE_DETAIL_FIELD_PATHS = [
 
 export const ITEM_CONFIG_PATHS: Record<string, readonly string[]> = {
   model: ['display.modelFormat', 'display.showEffortLevel', 'display.showProvider', 'display.providerName', 'display.modelOverride'],
-  contextBar: ['display.autocompactBuffer', 'display.contextWarningThreshold', 'display.contextCriticalThreshold'],
-  contextValue: ['display.contextValue', 'display.autocompactBuffer', 'display.contextWarningThreshold', 'display.contextCriticalThreshold'],
+  contextBar: ['display.contextWindowSizeOverride', 'display.autocompactBuffer', 'display.contextWarningThreshold', 'display.contextCriticalThreshold'],
+  contextValue: ['display.contextValue', 'display.contextWindowSizeOverride', 'display.autocompactBuffer', 'display.contextWarningThreshold', 'display.contextCriticalThreshold'],
   project: ['pathLevels'],
   git: ['gitStatus.showDirty', 'gitStatus.showAheadBehind', 'gitStatus.showFileStats', 'gitStatus.branchOverflow', 'gitStatus.pushWarningThreshold', 'gitStatus.pushCriticalThreshold'],
   addedDirs: ['display.addedDirsLayout'],
