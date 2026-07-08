@@ -1,6 +1,6 @@
 import type { ActivityItem, ActivityWarningItem } from '../config.js';
 import type { AgentEntry, RenderContext, TodoItem, ToolEntry } from '../types.js';
-import { green, labelValue, magenta, yellow } from './colors.js';
+import { green, labelTitle, labelValue, yellow } from './colors.js';
 import { renderAgentsPart } from './agents-line.js';
 import { renderTodosLine } from './todos-line.js';
 import { renderToolsLine } from './tools-line.js';
@@ -74,11 +74,20 @@ function renderWarningDetail(ctx: RenderContext, item: ActivityWarningItem): str
 }
 
 function renderToolsDetail(ctx: RenderContext): string | null {
-  const line = renderToolsLine(ctx);
-  if (!line || ctx.config.activityLine.toolNameFormat === 'full') {
-    return line;
+  if (ctx.config.activityLine.toolNameFormat === 'full') {
+    return renderToolsLine(ctx);
   }
-  return line.replace(/\bmcp__([a-z0-9-]+)__([a-zA-Z0-9_]+)\b/g, (_, server: string, tool: string) => `${serverToolAlias(server)}.${toolAlias(tool)}`);
+
+  return renderToolsLine({
+    ...ctx,
+    transcript: {
+      ...ctx.transcript,
+      tools: ctx.transcript.tools.map(tool => ({
+        ...tool,
+        name: shortToolName(tool.name),
+      })),
+    },
+  });
 }
 
 function renderSummary(ctx: RenderContext): string | null {
@@ -121,7 +130,7 @@ function renderToolSummary(tools: ToolEntry[], ctx: RenderContext): string | nul
   const errors = tools.filter(tool => tool.status === 'error').length;
   const icon = running > 0 ? yellow('◐') : errors > 0 ? yellow('⚠') : green('✓');
   const suffix = running > 0 ? ` ${labelValue(`(${running} running)`, ctx.config.colors)}` : '';
-  return `${icon} Tools ${tools.length}${suffix}`;
+  return `${icon} ${labelTitle('Tools', ctx.config.colors)} ${labelValue(String(tools.length), ctx.config.colors)}${suffix}`;
 }
 
 function renderAgentSummary(agents: AgentEntry[], ctx: RenderContext): string | null {
@@ -132,7 +141,7 @@ function renderAgentSummary(agents: AgentEntry[], ctx: RenderContext): string | 
   const running = agents.filter(agent => agent.status === 'running').length;
   const icon = running > 0 ? yellow('◐') : green('✓');
   const suffix = running > 0 ? ` ${labelValue(`(${running} running)`, ctx.config.colors)}` : '';
-  return `${icon} Agents ${agents.length}${suffix}`;
+  return `${icon} ${labelTitle('Agents', ctx.config.colors)} ${labelValue(String(agents.length), ctx.config.colors)}${suffix}`;
 }
 
 function renderTodoSummary(todos: TodoItem[], ctx: RenderContext): string | null {
@@ -145,14 +154,14 @@ function renderTodoSummary(todos: TodoItem[], ctx: RenderContext): string | null
   const progress = labelValue(`(${completed}/${todos.length})`, ctx.config.colors);
 
   if (inProgress) {
-    return `${yellow('▸')} ${truncateText(inProgress.content, 36)} ${progress}`;
+    return `${yellow('▸')} ${labelTitle(truncateText(inProgress.content, 36), ctx.config.colors)} ${progress}`;
   }
 
   if (completed === todos.length) {
-    return `${green('✓')} Todos ${progress}`;
+    return `${green('✓')} ${labelTitle('Todos', ctx.config.colors)} ${progress}`;
   }
 
-  return `${magenta('Todo')} ${progress}`;
+  return `${labelTitle('Todo', ctx.config.colors)} ${progress}`;
 }
 
 function withDisplay(ctx: RenderContext, display: Partial<RenderContext['config']['display']>): RenderContext {
@@ -166,6 +175,10 @@ function withDisplay(ctx: RenderContext, display: Partial<RenderContext['config'
       },
     },
   };
+}
+
+function shortToolName(name: string): string {
+  return name.replace(/\bmcp__([a-z0-9-]+)__([a-zA-Z0-9_]+)\b/g, (_, server: string, tool: string) => `${serverToolAlias(server)}.${toolAlias(tool)}`);
 }
 
 function serverToolAlias(server: string): string {

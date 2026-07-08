@@ -1,5 +1,5 @@
 import type { RenderContext, AgentEntry } from '../types.js';
-import { yellow, green, magenta, labelValue } from './colors.js';
+import { yellow, green, labelTitle, labelValue } from './colors.js';
 
 const MAX_RECENT_COMPLETED = 2;
 const MAX_AGENTS_SHOWN = 3;
@@ -54,7 +54,7 @@ function formatAgent(
   colors?: RenderContext['config']['colors']
 ): string {
   const statusIcon = getStatusIcon(agent.status);
-  const type = magenta(agent.type);
+  const type = labelTitle(agent.type, colors);
   const model = agent.model ? labelValue(`[${agent.model}]`, colors) : '';
   const desc = agent.description
     ? labelValue(`: ${truncateDesc(agent.description)}`, colors)

@@ -1,4 +1,4 @@
-import { yellow, green, cyan, labelValue } from './colors.js';
+import { yellow, green, labelTitle, labelValue } from './colors.js';
 export function renderToolsLine(ctx) {
     const { tools } = ctx.transcript;
     const colors = ctx.config?.colors;
@@ -10,7 +10,7 @@ export function renderToolsLine(ctx) {
     const completedTools = tools.filter((t) => t.status === 'completed' || t.status === 'error');
     for (const tool of runningTools.slice(-2)) {
         const target = tool.target ? truncatePath(tool.target) : '';
-        parts.push(`${yellow('◐')} ${cyan(tool.name)}${target ? labelValue(`: ${target}`, colors) : ''}`);
+        parts.push(`${yellow('◐')} ${labelTitle(tool.name, colors)}${target ? labelValue(`: ${target}`, colors) : ''}`);
     }
     const toolCounts = new Map();
     for (const tool of completedTools) {
@@ -21,7 +21,7 @@ export function renderToolsLine(ctx) {
         .sort((a, b) => b[1] - a[1])
         .slice(0, 4);
     for (const [name, count] of sortedTools) {
-        parts.push(`${green('✓')} ${name} ${labelValue(`×${count}`, colors)}`);
+        parts.push(`${green('✓')} ${labelTitle(name, colors)} ${labelValue(`×${count}`, colors)}`);
     }
     if (parts.length === 0) {
         return null;

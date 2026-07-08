@@ -1,5 +1,5 @@
 import type { RenderContext } from "../types.js";
-import { yellow, green, labelValue } from "./colors.js";
+import { yellow, green, labelTitle, labelValue } from "./colors.js";
 import { t } from "../i18n/index.js";
 
 export function renderTodosLine(ctx: RenderContext): string | null {
@@ -16,7 +16,7 @@ export function renderTodosLine(ctx: RenderContext): string | null {
 
   if (!inProgress) {
     if (completed === total && total > 0) {
-      return `${green("✓")} ${t("status.allTodosComplete")} ${labelValue(`(${completed}/${total})`, colors)}`;
+      return `${green("✓")} ${labelTitle(t("status.allTodosComplete"), colors)} ${labelValue(`(${completed}/${total})`, colors)}`;
     }
     return null;
   }
@@ -24,7 +24,7 @@ export function renderTodosLine(ctx: RenderContext): string | null {
   const content = truncateContent(inProgress.content);
   const progress = labelValue(`(${completed}/${total})`, colors);
 
-  return `${yellow("▸")} ${content} ${progress}`;
+  return `${yellow("▸")} ${labelTitle(content, colors)} ${progress}`;
 }
 
 function truncateContent(content: string, maxLen: number = 50): string {

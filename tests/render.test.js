@@ -472,6 +472,40 @@ test('render activity row ignores display component toggles', () => {
   ]);
 });
 
+test('render activity line applies label title and value colors to activity text', () => {
+  const ctx = baseContext();
+  ctx.config = mergeConfig({
+    rows: [['activity']],
+    activityLine: {
+      mode: 'summary',
+      items: { todos: true, agents: true, tools: true, sessionTime: false },
+      warnings: { usage: false, memory: false, environment: false, promptCache: false },
+    },
+    colors: {
+      labelTitle: '#010203',
+      labelValue: '#040506',
+    },
+  });
+  ctx.transcript.tools = [{ id: 'tool-1', name: 'Bash', status: 'completed', startTime: new Date(), endTime: new Date() }];
+  ctx.transcript.agents = [{ id: 'agent-1', type: 'Explore', status: 'completed', startTime: new Date(), endTime: new Date() }];
+  ctx.transcript.todos = [{ content: 'Visible in activity', status: 'in_progress' }];
+
+  const logs = [];
+  const originalLog = console.log;
+  console.log = line => logs.push(line);
+  try {
+    render(ctx);
+  } finally {
+    console.log = originalLog;
+  }
+
+  assert.equal(logs.length, 1);
+  assert.ok(logs[0].includes('\x1b[38;2;1;2;3mVisible in activity\x1b[0m'));
+  assert.ok(logs[0].includes('\x1b[38;2;1;2;3mAgents\x1b[0m'));
+  assert.ok(logs[0].includes('\x1b[38;2;4;5;6m1\x1b[0m'));
+  assert.ok(logs[0].includes('\x1b[38;2;1;2;3mTools\x1b[0m'));
+});
+
 test('render activity details ignore display component toggles', () => {
   const ctx = baseContext();
   ctx.config = mergeConfig({
@@ -1367,6 +1401,38 @@ test('renderToolsLine renders running and completed tools', () => {
   assert.ok(line?.includes('.../authentication.ts'));
 });
 
+test('renderToolsLine applies label title color to tool names', () => {
+  const ctx = baseContext();
+  ctx.config = mergeConfig({
+    colors: {
+      labelTitle: '#010203',
+      labelValue: '#040506',
+    },
+  });
+  ctx.transcript.tools = [
+    {
+      id: 'tool-1',
+      name: 'Read',
+      status: 'completed',
+      startTime: new Date(0),
+      endTime: new Date(0),
+    },
+    {
+      id: 'tool-2',
+      name: 'Edit',
+      target: 'src/index.ts',
+      status: 'running',
+      startTime: new Date(0),
+    },
+  ];
+
+  const line = renderToolsLine(ctx) ?? '';
+  assert.ok(line.includes('\x1b[38;2;1;2;3mEdit\x1b[0m'));
+  assert.ok(line.includes('\x1b[38;2;4;5;6m: src/index.ts\x1b[0m'));
+  assert.ok(line.includes('\x1b[38;2;1;2;3mRead\x1b[0m'));
+  assert.ok(line.includes('\x1b[38;2;4;5;6m×1\x1b[0m'));
+});
+
 test('renderToolsLine truncates long filenames', () => {
   const ctx = baseContext();
   ctx.transcript.tools = [
@@ -1462,6 +1528,32 @@ test('renderAgentsLine renders completed agents', () => {
   assert.ok(line?.includes('haiku'));
 });
 
+test('renderAgentsLine applies label title color to agent type', () => {
+  const ctx = baseContext();
+  ctx.config = mergeConfig({
+    colors: {
+      labelTitle: '#010203',
+      labelValue: '#040506',
+    },
+  });
+  ctx.transcript.agents = [
+    {
+      id: 'agent-1',
+      type: 'Explore',
+      model: 'haiku',
+      description: 'Finding auth code',
+      status: 'completed',
+      startTime: new Date(0),
+      endTime: new Date(0),
+    },
+  ];
+
+  const line = renderAgentsLine(ctx) ?? '';
+  assert.ok(line.includes('\x1b[38;2;1;2;3mExplore\x1b[0m'));
+  assert.ok(line.includes('\x1b[38;2;4;5;6m[haiku]\x1b[0m'));
+  assert.ok(line.includes('\x1b[38;2;4;5;6m: Finding auth code\x1b[0m'));
+});
+
 test('renderAgentsLine truncates long descriptions and formats elapsed time', () => {
   const ctx = baseContext();
   ctx.transcript.agents = [
@@ -1554,6 +1646,29 @@ test('renderTodosLine handles in-progress and completed-only cases', () => {
 
   ctx.transcript.todos = [{ content: 'First task', status: 'completed' }];
   assert.ok(renderTodosLine(ctx)?.includes('All todos complete'));
+});
+
+test('renderTodosLine applies label title and value colors to todo text', () => {
+  const ctx = baseContext();
+  ctx.config = mergeConfig({
+    colors: {
+      labelTitle: '#010203',
+      labelValue: '#040506',
+    },
+  });
+  ctx.transcript.todos = [
+    { content: 'First task', status: 'completed' },
+    { content: 'Second task', status: 'in_progress' },
+  ];
+
+  let line = renderTodosLine(ctx) ?? '';
+  assert.ok(line.includes('\x1b[38;2;1;2;3mSecond task\x1b[0m'));
+  assert.ok(line.includes('\x1b[38;2;4;5;6m(1/2)\x1b[0m'));
+
+  ctx.transcript.todos = [{ content: 'First task', status: 'completed' }];
+  line = renderTodosLine(ctx) ?? '';
+  assert.ok(line.includes('\x1b[38;2;1;2;3mAll todos complete\x1b[0m'));
+  assert.ok(line.includes('\x1b[38;2;4;5;6m(1/1)\x1b[0m'));
 });
 
 test('renderTodosLine returns null when no todos are in progress', () => {
